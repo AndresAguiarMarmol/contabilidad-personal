@@ -2757,11 +2757,15 @@
     const existingModal = document.getElementById("modal-supplier");
     if (existingModal) existingModal.remove();
 
+    const activeCatalog = getPlanCatalog();
     const planExpenses = Calculations?.obtenerCategoriasDesdePlan
-      ? Calculations.obtenerCategoriasDesdePlan(state.planAccounts || [], "gasto")
+      ? Calculations.obtenerCategoriasDesdePlan(activeCatalog, "expense")
       : [];
-    const catOptions = (planExpenses.length > 0 ? planExpenses.map(p => p.name) : EXPENSE_CATEGORIES)
-      .map(cat => `<option value="${escapeHtml(cat)}" ${supplierToEdit?.category === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`)
+    const catOptions = (planExpenses.length > 0 ? planExpenses : EXPENSE_CATEGORIES.map(c => ({ name: c, code: "" })))
+      .map(cat => {
+        const isSel = supplierToEdit?.category === cat.name || (supplierToEdit?.categoryCode && supplierToEdit.categoryCode === cat.code);
+        return `<option value="${escapeHtml(cat.name)}" ${isSel ? 'selected' : ''}>${escapeHtml(cat.label || cat.name)}</option>`;
+      })
       .join("");
 
     const modal = document.createElement("dialog");
@@ -2838,13 +2842,19 @@
         return;
       }
 
+      const catalog = getPlanCatalog();
+      const resolvedPlan = Calculations ? Calculations.resolverCategoriaPlan(catVal, catalog) : null;
+      const catCode = resolvedPlan ? resolvedPlan.code : "";
+      const catName = resolvedPlan ? resolvedPlan.name : catVal;
+
       if (isEdit) {
         const idx = state.suppliers.findIndex(s => s.id === supplierToEdit.id);
         if (idx !== -1) {
           state.suppliers[idx] = {
             ...state.suppliers[idx],
             name: nameVal,
-            category: catVal,
+            category: catName,
+            categoryCode: catCode,
             paymentMethod: methodVal,
             notes: notesVal,
             updatedAt: new Date().toISOString()
@@ -2869,14 +2879,16 @@
         const nuevo = Calculations && Calculations.crearProveedorObjeto
           ? Calculations.crearProveedorObjeto({
               name: nameVal,
-              category: catVal,
+              category: catName,
+              categoryCode: catCode,
               paymentMethod: methodVal,
               notes: notesVal
             })
           : {
               id: `SUP-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
               name: nameVal,
-              category: catVal,
+              category: catName,
+              categoryCode: catCode,
               paymentMethod: methodVal,
               notes: notesVal,
               createdAt: new Date().toISOString(),
@@ -3139,9 +3151,17 @@
 
           <!-- Categoría (para gasto / ingreso) -->
           <div id="col-category" class="space-y-1">
-            <label class="font-semibold text-slate-700 dark:text-slate-300">Categoría *</label>
+            <label class="font-semibold text-slate-700 dark:text-slate-300">Categoría / Cuenta Contable *</label>
             <select id="tx-input-category" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </select>
+            <!-- Checkbox de fijación y permanencia Spec 056 -->
+            <div id="container-pin-supplier" class="flex items-center gap-2 pt-1">
+              <input type="checkbox" id="tx-check-pin-supplier" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 dark:bg-slate-800 cursor-pointer">
+              <label for="tx-check-pin-supplier" class="text-[11px] font-medium text-slate-600 dark:text-slate-400 select-none cursor-pointer flex items-center gap-1.5">
+                <i data-lucide="pin" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Recordar y fijar esta cuenta permanentemente para este proveedor</span>
+              </label>
+            </div>
           </div>
 
           <!-- Medio de Pago -->
@@ -3710,17 +3730,31 @@
       showToast("Movimiento duplicado. Puedes modificar los datos antes de guardar.", "info");
     });
 
-    // Autocompletado inteligente de Categoría y Medio de Pago al tipear / seleccionar Proveedor (Spec 039)
+    // Autocompletado inteligente de Categoría y Medio de Pago al tipear / seleccionar Proveedor (Spec 039 & Spec 056)
     const supplierInputEl = document.getElementById("tx-input-supplier");
     if (supplierInputEl) {
       const onSupplierChanged = () => {
-        const val = supplierInputEl.value.trim().toLowerCase();
+        const val = supplierInputEl.value.trim();
         if (!val) return;
-        const matched = (state.suppliers || []).find(s => s && s.name && s.name.trim().toLowerCase() === val);
+        const matched = Calculations && Calculations.buscarProveedorPorNombre
+          ? Calculations.buscarProveedorPorNombre(state.suppliers, val)
+          : (state.suppliers || []).find(s => s && s.name && s.name.trim().toLowerCase() === val.toLowerCase());
+
         if (matched) {
-          if (matched.category && selCategory) {
+          if ((matched.category || matched.categoryCode) && selCategory) {
+            const targetCat = (matched.category || "").trim().toLowerCase();
+            const targetCode = (matched.categoryCode || "").trim().toLowerCase();
+
             for (let i = 0; i < selCategory.options.length; i++) {
-              if (selCategory.options[i].value === matched.category || selCategory.options[i].text.includes(matched.category)) {
+              const opt = selCategory.options[i];
+              const optVal = opt.value.trim().toLowerCase();
+              const optText = opt.text.trim().toLowerCase();
+
+              const matchCode = Boolean(targetCode && optVal === targetCode);
+              const matchExact = Boolean(targetCat && (optVal === targetCat || optText === targetCat));
+              const matchIncludes = Boolean(targetCat && optText.includes(targetCat));
+
+              if (matchCode || matchExact || matchIncludes) {
                 selCategory.selectedIndex = i;
                 selCategory.dispatchEvent(new Event("change"));
                 break;
@@ -3731,6 +3765,9 @@
           if (methodEl && matched.paymentMethod) {
             methodEl.value = matched.paymentMethod;
           }
+          // Reiniciar el check de fijar permanencia desmarcado por defecto
+          const pinCheck = document.getElementById("tx-check-pin-supplier");
+          if (pinCheck) pinCheck.checked = false;
         }
       };
       supplierInputEl.addEventListener("input", onSupplierChanged);
@@ -3931,46 +3968,56 @@
 
       const catalog = getPlanCatalog();
 
-      // Auto-registro en Archivo de Proveedores con prevención estricta de duplicados canónicos (Spec 039 & Spec 041)
-      if (supplierVal && Calculations && typeof Calculations.crearProveedorObjeto === "function") {
-        const canonKey = Calculations.canonicalizarNombreProveedor
-          ? Calculations.canonicalizarNombreProveedor(supplierVal)
-          : supplierVal.trim().toLowerCase();
-        const existingSup = (state.suppliers || []).find(s => {
-          if (!s || !s.name) return false;
-          const k = Calculations.canonicalizarNombreProveedor
-            ? Calculations.canonicalizarNombreProveedor(s.name)
-            : s.name.trim().toLowerCase();
-          return k === canonKey;
-        });
+      // Resolución de cuenta contable y código para la transacción
+      let resolvedCategoryName = rawCategoryVal;
+      let resolvedCategoryCode = null;
+      if (selectedType !== "transfer") {
+        const resolvedPlan = Calculations ? Calculations.resolverCategoriaPlan(rawCategoryVal, catalog) : null;
+        if (resolvedPlan) {
+          resolvedCategoryName = resolvedPlan.name;
+          resolvedCategoryCode = resolvedPlan.code;
+        }
+      }
 
-        if (existingSup) {
-          // Ya existe: no duplicar en BD. Si el existente no tiene categoría o método, enriquecerlo suavemente
-          let mutado = false;
-          if (!existingSup.category && rawCategoryVal && rawCategoryVal !== "Otros" && selectedType !== "transfer") {
-            existingSup.category = rawCategoryVal;
-            existingSup.categoryCode = catalog.find(c => c.name === rawCategoryVal)?.code || "";
-            mutado = true;
-          }
-          if (!existingSup.paymentMethod && methodVal) {
-            existingSup.paymentMethod = methodVal;
-            mutado = true;
-          }
-          if (mutado) {
-            existingSup.updatedAt = new Date().toISOString();
+      // Checkbox de fijación permanente de cuenta al proveedor (Spec 056)
+      const pinCheck = document.getElementById("tx-check-pin-supplier");
+      const fijarPermanente = Boolean(pinCheck && pinCheck.checked);
+
+      // Gestión de Archivo de Proveedores (Spec 039, Spec 041 & Spec 056)
+      if (supplierVal && Calculations && typeof Calculations.crearProveedorObjeto === "function") {
+        const existingSup = Calculations.buscarProveedorPorNombre
+          ? Calculations.buscarProveedorPorNombre(state.suppliers, supplierVal)
+          : (state.suppliers || []).find(s => {
+              if (!s || !s.name) return false;
+              const k = Calculations.canonicalizarNombreProveedor
+                ? Calculations.canonicalizarNombreProveedor(s.name)
+                : s.name.trim().toLowerCase();
+              const targetK = Calculations.canonicalizarNombreProveedor
+                ? Calculations.canonicalizarNombreProveedor(supplierVal)
+                : supplierVal.trim().toLowerCase();
+              return k === targetK;
+            });
+
+        if (typeof Calculations.resolverActualizacionProveedor === "function") {
+          const resSup = Calculations.resolverActualizacionProveedor({
+            proveedorExistente: existingSup,
+            nuevoNombre: supplierVal,
+            cuentaSeleccionada: (selectedType !== "transfer" && resolvedCategoryName !== "Otros") ? resolvedCategoryName : "",
+            cuentaCodigo: (selectedType !== "transfer") ? (resolvedCategoryCode || "") : "",
+            fijarPermanente: fijarPermanente,
+            metodoPago: methodVal || ""
+          });
+
+          if (resSup.esNuevo) {
+            state.suppliers.push(resSup.proveedor);
             if (Storage && Storage.saveSuppliers) {
               Storage.saveSuppliers(state.suppliers);
             }
-          }
-        } else {
-          const nuevoSup = Calculations.crearProveedorObjeto({
-            name: supplierVal.trim(),
-            category: (selectedType !== "transfer" && rawCategoryVal !== "Otros") ? rawCategoryVal : "",
-            paymentMethod: methodVal || ""
-          });
-          state.suppliers.push(nuevoSup);
-          if (Storage && Storage.saveSuppliers) {
-            Storage.saveSuppliers(state.suppliers);
+          } else if (resSup.mutado && existingSup) {
+            Object.assign(existingSup, resSup.proveedor);
+            if (Storage && Storage.saveSuppliers) {
+              Storage.saveSuppliers(state.suppliers);
+            }
           }
         }
       }
@@ -4084,10 +4131,7 @@
       }
 
       // Transacción estándar (no split)
-      let resolvedCategoryName = rawCategoryVal;
-      let resolvedCategoryCode = null;
-
-      if (selectedType !== "transfer") {
+      if (selectedType !== "transfer" && !resolvedCategoryCode) {
         const resolvedPlan = Calculations ? Calculations.resolverCategoriaPlan(rawCategoryVal, catalog) : null;
         if (resolvedPlan) {
           resolvedCategoryName = resolvedPlan.name;

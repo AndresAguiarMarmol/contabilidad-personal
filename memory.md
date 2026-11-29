@@ -64,6 +64,15 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Asociación de Proveedor con Cuenta Contable y Checkbox de Permanencia (Spec 056):**
+  - **Sugerencia Automática en el Registro:** Al tipear o seleccionar un proveedor en el modal de transacciones (`#tx-input-supplier`), la app localiza el proveedor mediante búsqueda canónica/insensible a mayúsculas (`Calculations.buscarProveedorPorNombre`) y autoselecciona de inmediato su cuenta contable o subcuenta asociada (`category` y `categoryCode`) en `#tx-input-category`, así como su medio de pago habitual.
+  - **Modificación Libre y Checkbox de Permanencia (`#tx-check-pin-supplier`):** El usuario puede modificar libremente la cuenta contable de la transacción para compras esporádicas o casuales. Un checkbox interactivo *"Recordar y fijar esta cuenta permanentemente para este proveedor"* controla la persistencia de la regla:
+    - **Si está marcado (`true`):** Al guardar el movimiento, la asociación del proveedor en `state.suppliers` se actualiza inmediatamente a la nueva cuenta contable y código (`categoryCode`), actualizando su `updatedAt` (ISO), persistiendo en `Storage.saveSuppliers()` y sincronizando en segundo plano.
+    - **Si está desmarcado (`false`):** La transacción puntual se registra en la cuenta elegida, pero el proveedor en el catálogo conserva intacta su asociación predeterminada previa (ej. comprar vestuario en *Tottus* sin alterar que su cuenta habitual sea *Alimentación / Supermercado*).
+  - **Soporte Íntegro de Subcuentas Personalizadas:** El catálogo de cuentas del selector y del modal de proveedores (`openSupplierModal`) expone todas las cuentas y subcuentas creadas en el Plan de Cuentas (ej. *Doctor Simi* con *Medicinas Yaneth* `5.2.03.01`), garantizando emparejamiento exacto por código y nombre.
+  - **Funciones Puras:** `Calculations.buscarProveedorPorNombre`, `Calculations.asociarProveedorConCuenta` y `Calculations.resolverActualizacionProveedor`.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/asociar-proveedor-cuenta-permanencia.test.js` con 6/6 pruebas aprobadas (276/276 pruebas totales del proyecto).
+
 - **Ocultamiento de Numeración del Plan de Cuentas en Displays y Splash Screen Inicial "ContaPro" (Spec 055):**
   - **Ocultamiento Visual de Códigos en UI:** Se preservan íntegros los códigos (`acc.code`) y la jerarquía contable en la lógica interna, rollup y base de datos, pero se ocultan visualmente en todos los displays:
     - En la tabla del Catálogo Contable (`renderChartOfAccounts`), se remueve la columna `<th>Código</th>` y la celda `<td>` del código. La relación jerárquica se visualiza limpiamente mediante sangría e indicador gráfico `↳` junto a la insignia `Subcuenta`.
@@ -362,6 +371,18 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-11-29 — Spec 056: Asociación Proveedor ↔ Cuenta Contable con Checkbox de Permanencia (SDD):**
+  - Creada especificación formal `specs/056-asociar-proveedor-cuenta-fijar-permanencia/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/asociar-proveedor-cuenta-permanencia.test.js` (6 pruebas unitarias verificando búsqueda canónica de proveedores, asociación de cuenta y código con actualización de timestamps, resolución estricta de permanencia condicionada al checkbox, renderizado de `#tx-check-pin-supplier` y los casos de uso reales 'Tottus con Mercado' y 'Doctor Simi con Medicinas Yaneth', alcanzando 276/276 pruebas en verde).
+  - Actualizado `assets/js/financeCalculations.js`:
+    - Implementadas y exportadas las funciones puras `buscarProveedorPorNombre`, `asociarProveedorConCuenta` y `resolverActualizacionProveedor`.
+  - Actualizado `assets/js/app.js`:
+    - Incorporado el checkbox `#tx-check-pin-supplier` debajo de la categoría en el modal de transacciones (`openTransactionModal`).
+    - Actualizado el listener `onSupplierChanged` para autoseleccionar tanto cuentas base como subcuentas en `#tx-input-category` por código o nombre exacto al ingresar el proveedor.
+    - Actualizado el envío del formulario de transacciones para resolver la permanencia en `state.suppliers` mediante `resolverActualizacionProveedor`.
+    - Actualizado `openSupplierModal` para cargar el catálogo completo de cuentas/subcuentas y persistir `categoryCode` y `category`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v40`.
 
 - **2026-11-29 — Spec 055: Ocultar numeración en displays del Plan de Cuentas y Splash Screen ContaPro Tricolor (SDD):**
   - Creada especificación formal `specs/055-hide-plan-codes-splash-contapro/spec.md` (formato EARS).

@@ -300,6 +300,120 @@
   }
 
   /**
+   * Busca un proveedor por nombre con comparación insensible a mayúsculas, minúsculas, espacios y tildes (Spec 056)
+   * @param {Array} proveedores
+   * @param {string} nombre
+   * @returns {Object|null}
+   */
+  function buscarProveedorPorNombre(proveedores = [], nombre = "") {
+    if (!Array.isArray(proveedores) || typeof nombre !== "string") return null;
+    const trimmed = nombre.trim();
+    if (!trimmed) return null;
+
+    const queryLower = trimmed.toLowerCase();
+    const canonQuery = typeof canonicalizarNombreProveedor === "function"
+      ? canonicalizarNombreProveedor(trimmed)
+      : queryLower;
+
+    // 1. Coincidencia exacta o minúsculas directa
+    const directMatch = proveedores.find(s => s && typeof s.name === "string" && s.name.trim().toLowerCase() === queryLower);
+    if (directMatch) return directMatch;
+
+    // 2. Coincidencia canónica (sin tildes, signos, normalizado)
+    const canonMatch = proveedores.find(s => {
+      if (!s || typeof s.name !== "string") return false;
+      const k = typeof canonicalizarNombreProveedor === "function"
+        ? canonicalizarNombreProveedor(s.name)
+        : s.name.trim().toLowerCase();
+      return k === canonQuery;
+    });
+
+    return canonMatch || null;
+  }
+
+  /**
+   * Asocia una cuenta contable (o subcuenta) a un proveedor y actualiza su timestamp (Spec 056)
+   * @param {Object} proveedor
+   * @param {Object} cuentaOpciones { category, categoryCode }
+   * @returns {Object} Copia actualizada del proveedor
+   */
+  function asociarProveedorConCuenta(proveedor = {}, cuentaOpciones = {}) {
+    if (!proveedor || typeof proveedor !== "object") return proveedor;
+    const cat = typeof cuentaOpciones.category === "string" ? cuentaOpciones.category.trim() : (proveedor.category || "");
+    const code = typeof cuentaOpciones.categoryCode === "string" ? cuentaOpciones.categoryCode.trim() : (proveedor.categoryCode || "");
+
+    return {
+      ...proveedor,
+      category: cat,
+      categoryCode: code,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Resuelve si crear, actualizar permanentemente o preservar la asociación de un proveedor (Spec 056)
+   * @param {Object} params
+   * @returns {{ proveedor: Object, mutado: boolean, esNuevo: boolean }}
+   */
+  function resolverActualizacionProveedor({
+    proveedorExistente = null,
+    nuevoNombre = "",
+    cuentaSeleccionada = "",
+    cuentaCodigo = "",
+    fijarPermanente = false,
+    metodoPago = ""
+  } = {}) {
+    const rawName = String(nuevoNombre || "").trim();
+    const cat = String(cuentaSeleccionada || "").trim();
+    const code = String(cuentaCodigo || "").trim();
+    const method = String(metodoPago || "").trim();
+
+    // CASO A: Proveedor no existe previamente -> Se crea nuevo
+    if (!proveedorExistente) {
+      const nuevo = crearProveedorObjeto({
+        name: rawName,
+        category: cat,
+        categoryCode: code,
+        paymentMethod: method
+      });
+      return { proveedor: nuevo, mutado: true, esNuevo: true };
+    }
+
+    // CASO B: Proveedor ya existe
+    if (fijarPermanente) {
+      // El usuario dio check para lograr su permanencia -> Actualizar permanentemente
+      const mutado = Boolean(
+        cat !== proveedorExistente.category ||
+        code !== proveedorExistente.categoryCode ||
+        (method && method !== proveedorExistente.paymentMethod)
+      );
+      const actualizado = {
+        ...proveedorExistente,
+        category: cat || proveedorExistente.category,
+        categoryCode: code || proveedorExistente.categoryCode,
+        paymentMethod: method || proveedorExistente.paymentMethod,
+        updatedAt: mutado ? new Date().toISOString() : (proveedorExistente.updatedAt || new Date().toISOString())
+      };
+      return { proveedor: actualizado, mutado: true, esNuevo: false };
+    }
+
+    // CASO C: Check NO marcado -> Si el existente no tenía categoría, enriquecer suavemente; si ya tenía, PRESERVARLA
+    if (!proveedorExistente.category && cat) {
+      const actualizado = {
+        ...proveedorExistente,
+        category: cat,
+        categoryCode: code,
+        paymentMethod: method || proveedorExistente.paymentMethod,
+        updatedAt: new Date().toISOString()
+      };
+      return { proveedor: actualizado, mutado: true, esNuevo: false };
+    }
+
+    // Preservar íntegro sin mutar
+    return { proveedor: { ...proveedorExistente }, mutado: false, esNuevo: false };
+  }
+
+  /**
    * Extrae proveedores únicos a partir de las transacciones históricas y los fusiona con los existentes (Spec 039 & Spec 041)
    * @param {Array} transactions 
    * @param {Array} currentSuppliers 
@@ -3351,6 +3465,9 @@
     canonicalizarNombreProveedor,
     crearProveedorObjeto,
     deduplicarProveedores,
+    buscarProveedorPorNombre,
+    asociarProveedorConCuenta,
+    resolverActualizacionProveedor,
     extraerProveedoresDesdeTransacciones,
     generarNombreComprobante,
     parsearFechaComprobante,
