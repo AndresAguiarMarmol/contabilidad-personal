@@ -1327,7 +1327,7 @@
 
     const CLASSES_CONFIG = {
       1: {
-        name: "CLASE 1: ACTIVOS",
+        name: "ACTIVOS",
         subtitle: "Disponible, Cuentas Bancarias, Billeteras, Ahorro e Inversiones y Bienes Personales",
         badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
         borderClass: "border-emerald-500/30",
@@ -1335,7 +1335,7 @@
         totalLabel: "Total Activos"
       },
       2: {
-        name: "CLASE 2: PASIVOS",
+        name: "PASIVOS",
         subtitle: "Tarjetas de Crédito, Sobregiros y Obligaciones Financieras",
         badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
         borderClass: "border-rose-500/30",
@@ -1343,7 +1343,7 @@
         totalLabel: "Total Pasivos"
       },
       3: {
-        name: "CLASE 3: PATRIMONIO NETO",
+        name: "PATRIMONIO NETO",
         subtitle: "Capital Inicial, Fondos Propios y Resultados Históricos Acumulados",
         badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
         borderClass: "border-indigo-500/30",
@@ -1351,7 +1351,7 @@
         totalLabel: "Patrimonio Neto"
       },
       4: {
-        name: "CLASE 4: INGRESOS",
+        name: "INGRESOS",
         subtitle: "Ingresos Laborales, Honorarios, Rendimientos de Capital y Otros Ingresos",
         badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
         borderClass: "border-teal-500/30",
@@ -1359,7 +1359,7 @@
         totalLabel: "Total Ingresos Acumulados"
       },
       5: {
-        name: "CLASE 5: GASTOS",
+        name: "GASTOS",
         subtitle: "Vivienda, Alimentación, Transporte, Salud, Educación, Ocio y Financieros",
         badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
         borderClass: "border-amber-500/30",
@@ -1382,11 +1382,9 @@
 
       return `
         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors border-b border-slate-100 dark:border-slate-800/60 last:border-0 ${isSub ? 'bg-slate-50/40 dark:bg-slate-900/40' : ''}">
-          <td class="px-4 py-3 font-mono text-xs font-bold text-slate-700 dark:text-slate-200 w-32 ${isSub ? 'pl-8' : ''}">
-            ${isSub ? '<span class="text-indigo-400 font-bold mr-1">↳</span>' : ''}${escapeHtml(acc.code)}
-          </td>
           <td class="px-4 py-3 ${isSub ? 'pl-8' : ''}">
             <div class="flex items-center gap-2.5">
+              ${isSub ? '<span class="text-indigo-400 font-bold mr-1 text-sm select-none">↳</span>' : ''}
               <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${isSub ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
                 <i data-lucide="${acc.icon || (isSub ? 'corner-down-right' : 'file-text')}" class="w-3.5 h-3.5"></i>
               </div>
@@ -1394,7 +1392,7 @@
                 <span class="font-semibold text-slate-800 dark:text-slate-100 block truncate">${escapeHtml(acc.name)}</span>
                 <div class="flex items-center gap-1.5 mt-0.5">
                   ${isSub 
-                    ? `<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Subcuenta ${acc.parentCode ? `de ${acc.parentCode}` : ''}</span>`
+                    ? `<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Subcuenta</span>`
                     : (acc.isSystem ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Cuenta Base</span>' : (acc.financialAccountId ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">Billetera / Banco</span>' : '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">Personalizada</span>'))}
                 </div>
               </div>
@@ -1414,7 +1412,7 @@
           <td class="px-4 py-3 text-right w-28">
             <div class="flex items-center justify-end gap-1">
               ${canHaveSubaccounts ? `
-                <button data-parent-code="${acc.code}" class="btn-add-subaccount p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors" title="Crear Subcuenta para ${acc.code} (${escapeHtml(acc.name)})">
+                <button data-parent-code="${acc.code}" class="btn-add-subaccount p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors" title="Crear Subcuenta para ${escapeHtml(acc.name)}">
                   <i data-lucide="plus-circle" class="w-4 h-4"></i>
                 </button>
               ` : ''}
@@ -1441,7 +1439,7 @@
         <!-- KPI 1: Activos -->
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">1. Activos</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Activos</span>
             <div class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
             </div>
@@ -1452,7 +1450,7 @@
         <!-- KPI 2: Pasivos -->
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">2. Pasivos</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Pasivos</span>
             <div class="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400">
               <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
             </div>
@@ -1463,7 +1461,7 @@
         <!-- KPI 3: Patrimonio Neto -->
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">3. Patrimonio</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Patrimonio</span>
             <div class="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
               <i data-lucide="shield" class="w-3.5 h-3.5"></i>
             </div>
@@ -1474,7 +1472,7 @@
         <!-- KPI 4: Ingresos -->
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">4. Ingresos</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Ingresos</span>
             <div class="w-6 h-6 rounded-lg bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center text-teal-600 dark:text-teal-400">
               <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
             </div>
@@ -1485,7 +1483,7 @@
         <!-- KPI 5: Gastos -->
         <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">5. Gastos</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Gastos</span>
             <div class="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 dark:text-amber-400">
               <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
             </div>
@@ -1511,17 +1509,17 @@
           <!-- Buscador -->
           <div class="relative flex-1">
             <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="text" id="chart-search-input" value="${escapeHtml(state.chartOfAccountsFilter.search || '')}" placeholder="Buscar por código, nombre o rubro contable..." class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="text" id="chart-search-input" value="${escapeHtml(state.chartOfAccountsFilter.search || '')}" placeholder="Buscar por nombre o rubro contable..." class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
 
           <!-- Selector de Clase Contable -->
           <select id="chart-group-filter-select" class="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <option value="all" ${groupFilter === "all" ? "selected" : ""}>Todas las Clases (1 a 5) · ${fullCatalog.length} cuentas</option>
-            <option value="1" ${groupFilter === "1" ? "selected" : ""}>1. Activos (${fullCatalog.filter(c => c.classNumber === 1).length})</option>
-            <option value="2" ${groupFilter === "2" ? "selected" : ""}>2. Pasivos (${fullCatalog.filter(c => c.classNumber === 2).length})</option>
-            <option value="3" ${groupFilter === "3" ? "selected" : ""}>3. Patrimonio Neto (${fullCatalog.filter(c => c.classNumber === 3).length})</option>
-            <option value="4" ${groupFilter === "4" ? "selected" : ""}>4. Ingresos (${fullCatalog.filter(c => c.classNumber === 4).length})</option>
-            <option value="5" ${groupFilter === "5" ? "selected" : ""}>5. Gastos (${fullCatalog.filter(c => c.classNumber === 5).length})</option>
+            <option value="all" ${groupFilter === "all" ? "selected" : ""}>Todas las Clases · ${fullCatalog.length} cuentas</option>
+            <option value="1" ${groupFilter === "1" ? "selected" : ""}>Activos (${fullCatalog.filter(c => c.classNumber === 1).length})</option>
+            <option value="2" ${groupFilter === "2" ? "selected" : ""}>Pasivos (${fullCatalog.filter(c => c.classNumber === 2).length})</option>
+            <option value="3" ${groupFilter === "3" ? "selected" : ""}>Patrimonio Neto (${fullCatalog.filter(c => c.classNumber === 3).length})</option>
+            <option value="4" ${groupFilter === "4" ? "selected" : ""}>Ingresos (${fullCatalog.filter(c => c.classNumber === 4).length})</option>
+            <option value="5" ${groupFilter === "5" ? "selected" : ""}>Gastos (${fullCatalog.filter(c => c.classNumber === 5).length})</option>
           </select>
         </div>
 
@@ -1553,7 +1551,6 @@
             <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
               <div class="px-4 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div class="flex items-center gap-2">
-                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full ${cfg.badgeClass} font-mono text-[11px] font-bold">${clsNum}</span>
                   <div>
                     <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">${cfg.name}</h3>
                     <p class="text-[11px] text-slate-400">${cfg.subtitle}</p>
@@ -1570,7 +1567,6 @@
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
-                      <th class="px-4 py-2.5 w-28">Código</th>
                       <th class="px-4 py-2.5">Cuenta Contable</th>
                       <th class="px-4 py-2.5">Rubro / Subgrupo</th>
                       <th class="px-4 py-2.5 w-28">Naturaleza</th>
@@ -1581,7 +1577,7 @@
                   <tbody>
                     ${classAccounts.length > 0
                       ? classAccounts.map(acc => renderAccountRow(acc)).join("")
-                      : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400 text-xs">No hay cuentas en esta clase que coincidan con la búsqueda.</td></tr>`}
+                      : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 text-xs">No hay cuentas en esta clase que coincidan con la búsqueda.</td></tr>`}
                   </tbody>
                 </table>
               </div>
@@ -4712,8 +4708,8 @@
     if (!modal || !modalTitle || !modalBody) return;
 
     modalTitle.textContent = existing 
-      ? `Editar Cuenta Contable: ${existing.code}` 
-      : (initialParentCode ? `Nueva Subcuenta de ${initialParentCode}` : "Nueva Cuenta Contable Personal");
+      ? `Editar Cuenta Contable: ${existing.name}` 
+      : (parentAccount ? `Nueva Subcuenta de ${parentAccount.name}` : (initialParentCode ? `Nueva Subcuenta de ${initialParentCode}` : "Nueva Cuenta Contable Personal"));
 
     const defaultClass = existing 
       ? existing.classNumber 
@@ -4746,7 +4742,7 @@
               <option value="">— Ninguna (Cuenta Principal / Base Independiente) —</option>
               ${baseParentAccounts.map(b => `
                 <option value="${b.code}" ${initialParentCode === b.code ? 'selected' : ''}>
-                  ${b.code} · ${b.name} (${b.groupName || 'Clase ' + b.classNumber})
+                  ${b.name} (${b.groupName || b.classType || 'Clase ' + b.classNumber})
                 </option>
               `).join("")}
             </select>
@@ -4757,16 +4753,16 @@
           <div class="sm:col-span-2 space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Clase Contable *</label>
             <select id="plan-input-class" required ${Boolean(initialParentCode) ? 'disabled' : ''} class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="1" ${defaultClass === 1 ? 'selected' : ''}>1. ACTIVOS (Disponible, Inversiones, Bienes)</option>
-              <option value="2" ${defaultClass === 2 ? 'selected' : ''}>2. PASIVOS (Tarjetas, Deudas, Compromisos)</option>
-              <option value="3" ${defaultClass === 3 ? 'selected' : ''}>3. PATRIMONIO NETO (Capital y Ahorro Acumulado)</option>
-              <option value="4" ${defaultClass === 4 ? 'selected' : ''}>4. INGRESOS (Sueldos, Honorarios, Rendimientos)</option>
-              <option value="5" ${defaultClass === 5 ? 'selected' : ''}>5. GASTOS (Vivienda, Alimentación, Movilidad, etc.)</option>
+              <option value="1" ${defaultClass === 1 ? 'selected' : ''}>Activos (Disponible, Inversiones, Bienes)</option>
+              <option value="2" ${defaultClass === 2 ? 'selected' : ''}>Pasivos (Tarjetas, Deudas, Compromisos)</option>
+              <option value="3" ${defaultClass === 3 ? 'selected' : ''}>Patrimonio Neto (Capital y Ahorro Acumulado)</option>
+              <option value="4" ${defaultClass === 4 ? 'selected' : ''}>Ingresos (Sueldos, Honorarios, Rendimientos)</option>
+              <option value="5" ${defaultClass === 5 ? 'selected' : ''}>Gastos (Vivienda, Alimentación, Movilidad, etc.)</option>
             </select>
           </div>
 
-          <!-- Código Contable -->
-          <div class="space-y-1">
+          <!-- Código Contable (Oculto en UI según Spec 055) -->
+          <div class="space-y-1 hidden">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Código Contable *</label>
             <input type="text" id="plan-input-code" value="${escapeHtml(initialCode)}" placeholder="Ej. 1.3.05 o 5.2.01.01" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <p id="plan-code-hint" class="text-[10px] text-slate-400">Jerarquía contable sugerida.</p>
@@ -5432,7 +5428,7 @@
       return `
         <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60 text-xs">
           <div class="flex items-center gap-2 min-w-0 pr-2">
-            <span class="font-mono text-[10px] text-slate-400 flex-shrink-0">${escapeHtml(codigo)}</span>
+            <span class="font-mono text-[10px] text-slate-400 flex-shrink-0 hidden">${escapeHtml(codigo)}</span>
             <span class="text-slate-700 dark:text-slate-300 truncate">${escapeHtml(nombre)}</span>
           </div>
           <div class="text-right flex-shrink-0 tabular-nums">
@@ -5696,7 +5692,7 @@
     const renderFila = (codigo, nombre, monto, esIngreso = false) => `
       <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60 text-xs">
         <div class="flex items-center gap-2 min-w-0 pr-2">
-          ${codigo ? `<span class="font-mono text-[10px] text-slate-400 flex-shrink-0">${escapeHtml(codigo)}</span>` : ""}
+          ${codigo ? `<span class="font-mono text-[10px] text-slate-400 flex-shrink-0 hidden">${escapeHtml(codigo)}</span>` : ""}
           <span class="text-slate-700 dark:text-slate-300 truncate">${escapeHtml(nombre)}</span>
         </div>
         <span class="font-semibold tabular-nums flex-shrink-0 ${esIngreso ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-white"}">
@@ -7379,6 +7375,18 @@
     }
   }
 
+  // Desvanecimiento suave del splash screen inicial ContaPro (Spec 055)
+  function dismissSplashScreen() {
+    const splash = document.getElementById("app-splash-screen");
+    if (!splash) return;
+    setTimeout(() => {
+      splash.classList.add("opacity-0", "pointer-events-none");
+      setTimeout(() => {
+        splash.classList.add("hidden");
+      }, 500);
+    }, 700);
+  }
+
   // Arranque inmediato y defensivo
   function startApp() {
     initTheme();
@@ -7399,6 +7407,7 @@
     if (autorizado && typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
       triggerAutoSync({ notify: false });
     }
+    dismissSplashScreen();
   }
 
   if (document.readyState === "loading") {

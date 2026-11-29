@@ -64,6 +64,19 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Ocultamiento de Numeración del Plan de Cuentas en Displays y Splash Screen Inicial "ContaPro" (Spec 055):**
+  - **Ocultamiento Visual de Códigos en UI:** Se preservan íntegros los códigos (`acc.code`) y la jerarquía contable en la lógica interna, rollup y base de datos, pero se ocultan visualmente en todos los displays:
+    - En la tabla del Catálogo Contable (`renderChartOfAccounts`), se remueve la columna `<th>Código</th>` y la celda `<td>` del código. La relación jerárquica se visualiza limpiamente mediante sangría e indicador gráfico `↳` junto a la insignia `Subcuenta`.
+    - En los KPIs contables superiores se eliminan los prefijos numéricos (`Activos`, `Pasivos`, `Patrimonio`, `Ingresos`, `Gastos`).
+    - En las secciones y títulos de clases contables se eliminan las insignias circulares numéricas y los textos "CLASE X:" (`ACTIVOS`, `PASIVOS`, `PATRIMONIO NETO`, `INGRESOS`, `GASTOS`).
+    - En el selector de filtro por clase y en el modal de edición se eliminan los prefijos numéricos de las opciones y se oculta el campo de código contable en la UI (`class="hidden"`).
+    - En los reportes de Balance General y Estado de Resultados se ocultan las etiquetas de código junto a los nombres de cuenta.
+  - **Splash Screen Inicial "ContaPro" Tricolor:**
+    - Se añade en `index.html` la pantalla de carga `#app-splash-screen` fijada en pantalla completa (`z-[9999]`) con fondo oscuro `bg-slate-950`.
+    - Despliega en el centro y con tipografía grande y destacada la palabra **"ContaPro"**: "Con" en Amarillo (`#FACC15`), "ta" en Azul (`#2563EB`) y "Pro" en Rojo (`#DC2626`), acompañada de una barra tricolor y texto sutil de inicialización.
+    - Al completar la evaluación inicial en `startApp()`, `dismissSplashScreen()` desvanece suavemente el splash screen (`opacity-0` con transición CSS) antes de dar paso a la pantalla principal o puerta de autenticación.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/hide-plan-codes-splash-contapro.test.js` con 5/5 pruebas aprobadas (270/270 pruebas totales del proyecto).
+
 - **Footer Fijo Inferior y Optimización de Escala Visual en iPhone (Spec 054):**
   - **Fijación Inferior Permanente (`#app-footer`):** El pie de página se reubica fuera del contenedor scrolleable `<main>`, situándose como hermano posterior directo en la columna principal de la ventana. De este modo, la cabecera permanece fija arriba, las vistas scrollean en el centro y el footer permanece siempre visible y anclado al fondo de la pantalla sin moverse ni esconderse con el scroll del contenido.
   - **Zona Segura y Ergonomía Compacta:** Se mantiene la clase `.footer-safe` para respetar `env(safe-area-inset-bottom)` de iOS y se optimiza su padding a `py-2 sm:py-2.5 px-3 sm:px-4` con efecto backdrop blur sutil (`bg-white/95 dark:bg-slate-900/95`), impidiendo que reste espacio útil a las vistas.
@@ -349,6 +362,20 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-11-29 — Spec 055: Ocultar numeración en displays del Plan de Cuentas y Splash Screen ContaPro Tricolor (SDD):**
+  - Creada especificación formal `specs/055-hide-plan-codes-splash-contapro/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/hide-plan-codes-splash-contapro.test.js` (5 pruebas unitarias verificando la existencia del splash screen `#app-splash-screen` con "ContaPro" en Amarillo, Azul y Rojo, función `dismissSplashScreen()` en `app.js`, remoción de la columna `<th>Código</th>` y celdas de código en `renderChartOfAccounts()`, eliminación de prefijos numéricos en KPIs y títulos de clases, y ocultamiento de códigos en el modal de edición, alcanzando 270/270 pruebas totales en verde).
+  - Actualizado `index.html`:
+    - Incorporado `#app-splash-screen` con animación de carga y palabra "ContaPro" con "Con" en Amarillo (`#FACC15`), "ta" en Azul (`#2563EB`) y "Pro" en Rojo (`#DC2626`) junto a barra tricolor decorativa.
+    - Actualizada la insignia del Plan de Cuentas en Configuración a "Catálogo Contable · CRUD" sin mención numérica a clases.
+  - Actualizado `assets/js/app.js`:
+    - Removida columna `Código` de la tabla del Plan de Cuentas; el árbol de jerarquía se visualiza con `↳` y badge "Subcuenta".
+    - Eliminados prefijos numéricos en KPIs (`Activos`, `Pasivos`, etc.), títulos de clase y selector de filtro.
+    - Ocultado el campo de código contable en el modal `openPlanAccountModal` (`class="hidden"`) preservando su correlativo interno.
+    - Ocultadas etiquetas de código en los reportes de Balance General y Estado de Resultados.
+    - Implementada y enlazada la función `dismissSplashScreen()` en `startApp()` para una transición fluida al iniciar la app.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v39`.
 
 - **2026-11-28 — Spec 054: Footer Fijo Inferior y Optimización de Escala Visual en iPhone (SDD):**
   - Creada especificación formal `specs/054-fixed-footer-iphone-scale/spec.md` (formato EARS).

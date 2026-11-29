@@ -61,6 +61,29 @@
 <body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased overflow-hidden">
 
   <!-- ======================================================== -->
+  <!-- PANTALLA SPLASH INICIAL: CONTAPRO TRICOLOR (SPEC 055)     -->
+  <!-- ======================================================== -->
+  <div id="app-splash-screen" class="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-500 ease-out">
+    <div class="flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
+      <!-- Título Grande Centrado ContaPro en Amarillo, Azul y Rojo -->
+      <h1 class="text-6xl sm:text-7xl md:text-8xl font-black tracking-tight select-none flex items-center justify-center drop-shadow-2xl">
+        <span style="color: #FACC15;" class="text-yellow-400 drop-shadow-[0_4px_20px_rgba(250,204,21,0.5)]">Con</span>
+        <span style="color: #2563EB;" class="text-blue-600 drop-shadow-[0_4px_20px_rgba(37,99,235,0.5)]">ta</span>
+        <span style="color: #DC2626;" class="text-red-600 drop-shadow-[0_4px_20px_rgba(220,38,38,0.5)]">Pro</span>
+      </h1>
+      <!-- Barra decorativa Tricolor (Amarillo, Azul, Rojo) -->
+      <div class="flex h-1.5 w-36 sm:w-48 rounded-full overflow-hidden shadow-lg shadow-black/50">
+        <div class="flex-1 bg-yellow-400" style="background-color: #FACC15;"></div>
+        <div class="flex-1 bg-blue-600" style="background-color: #2563EB;"></div>
+        <div class="flex-1 bg-red-600" style="background-color: #DC2626;"></div>
+      </div>
+      <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-slate-400 pt-2 animate-pulse">
+        Cargando Contabilidad Personal...
+      </p>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
   <!-- PANTALLA DE ACCESO OBLIGATORIO - AUTH GATE (SPEC 022)   -->
   <!-- ======================================================== -->
   <section id="auth-gate-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900 text-slate-100 overflow-y-auto">
@@ -772,7 +795,7 @@
                 <div class="flex items-center gap-2">
                   <h2 class="text-sm font-bold text-slate-900 dark:text-white">Plan de Cuentas Contable Personal</h2>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
-                    Clases 1 a 5 · CRUD
+                    Catálogo Contable · CRUD
                   </span>
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Catálogo maestro estructurado: Activos, Pasivos, Patrimonio, Ingresos y Gastos con subcuentas personalizadas</p>
