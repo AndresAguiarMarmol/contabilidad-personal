@@ -193,6 +193,9 @@
         }
       }
 
+      if (modal) {
+        modal.classList.remove("hidden");
+      }
       safeRenderIcons();
       modal.showModal();
     } else {
@@ -208,8 +211,11 @@
       URL.revokeObjectURL(activePdfBlobUrl);
       activePdfBlobUrl = null;
     }
-    if (modal && modal.open) {
-      modal.close();
+    if (modal) {
+      if (modal.open) {
+        modal.close();
+      }
+      modal.classList.add("hidden");
     }
   }
 
@@ -6685,11 +6691,36 @@
     const modal = document.getElementById("app-modal");
     document.getElementById("modal-close-btn")?.addEventListener("click", () => modal?.close());
 
-    // Visor Integrado de PDF (Spec 047)
-    document.getElementById("btn-close-pdf-modal")?.addEventListener("click", cerrarVisorPdfModal);
-    document.getElementById("btn-quick-back-pdf-bottom")?.addEventListener("click", cerrarVisorPdfModal);
-    document.getElementById("modal-pdf-viewer")?.addEventListener("cancel", () => {
+    // Visor Integrado de PDF (Spec 047 y Spec 057)
+    const btnClosePdfModal = document.getElementById("btn-close-pdf-modal");
+    btnClosePdfModal?.addEventListener("click", cerrarVisorPdfModal);
+    btnClosePdfModal?.addEventListener("touchend", (e) => {
+      e.preventDefault();
       cerrarVisorPdfModal();
+    });
+
+    const btnClosePdfModalX = document.getElementById("btn-close-pdf-modal-x");
+    btnClosePdfModalX?.addEventListener("click", cerrarVisorPdfModal);
+    btnClosePdfModalX?.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      cerrarVisorPdfModal();
+    });
+
+    const btnQuickBackPdfBottom = document.getElementById("btn-quick-back-pdf-bottom");
+    btnQuickBackPdfBottom?.addEventListener("click", cerrarVisorPdfModal);
+    btnQuickBackPdfBottom?.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      cerrarVisorPdfModal();
+    });
+
+    const pdfModal = document.getElementById("modal-pdf-viewer");
+    pdfModal?.addEventListener("cancel", () => {
+      cerrarVisorPdfModal();
+    });
+    pdfModal?.addEventListener("click", (e) => {
+      if (e.target === pdfModal) {
+        cerrarVisorPdfModal();
+      }
     });
 
     // Acciones del Menú Contextual de Movimientos (Spec 049)

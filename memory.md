@@ -64,6 +64,16 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Blindaje y Retorno Seguro del Visor de Comprobantes PDF (Spec 057):**
+  - **Causa Raíz Resuelta:** En navegadores móviles WebKit (iOS Safari) y Chromium, las clases utilitarias de flexbox (`class="... flex flex-col ..."`) aplicadas directamente sobre `<dialog id="modal-pdf-viewer">` prevalecen por especificidad de autor sobre la regla por defecto del User-Agent (`dialog:not([open]) { display: none; }`). Al invocar `modal.close()`, el diálogo pierde su pseudo-estado `[open]` y sale de la capa superior (*top-layer*), pero mantiene `display: flex;`, renderizándose como bloque estático al final del DOM visual (por debajo de `#app-footer` al pie de página). Como `modal.open` ya es `false`, pulsar repetidamente "Volver" no producía ningún efecto, bloqueando al usuario sin retorno.
+  - **Blindaje CSS Defensivo:** En `styles.css` se declara `dialog:not([open]) { display: none !important; }` y `dialog[open]#modal-pdf-viewer { display: flex !important; flex-direction: column; }`, asegurando que ningún diálogo cerrado pueda renderizarse en el flujo normal bajo ninguna circunstancia.
+  - **Desacoplamiento Estructural y Clase `hidden`:** En `index.html` se removieron las clases `flex flex-col` del elemento raíz `<dialog>` y se agregó la clase `hidden`. Los contenedores de flexbox se delegaron a un `<div>` hijo interno.
+  - **Ciclo de Vida en JavaScript (`app.js`):**
+    - `abrirComprobantePdf()` remueve la clase `hidden` de forma imperativa antes de llamar a `modal.showModal()`.
+    - `cerrarVisorPdfModal()` limpia el `src` del iframe a `"about:blank"`, revoca el Blob URL activo, ejecuta `modal.close()` si está abierto y añade `hidden` a la lista de clases del diálogo.
+    - Se agregaron escuchadores para eventos `click` y `touchend` en el botón "Volver" (`#btn-close-pdf-modal`), botón "X" de cierre superior (`#btn-close-pdf-modal-x`), botón rápido inferior (`#btn-quick-back-pdf-bottom`), evento nativo `cancel` (tecla Escape) y clic en el backdrop exterior del diálogo.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/pdf-viewer-exit-return.test.js` con 5/5 pruebas aprobadas (281/281 pruebas totales en verde en el proyecto).
+
 - **Asociación de Proveedor con Cuenta Contable y Checkbox de Permanencia (Spec 056):**
   - **Sugerencia Automática en el Registro:** Al tipear o seleccionar un proveedor en el modal de transacciones (`#tx-input-supplier`), la app localiza el proveedor mediante búsqueda canónica/insensible a mayúsculas (`Calculations.buscarProveedorPorNombre`) y autoselecciona de inmediato su cuenta contable o subcuenta asociada (`category` y `categoryCode`) en `#tx-input-category`, así como su medio de pago habitual.
   - **Modificación Libre y Checkbox de Permanencia (`#tx-check-pin-supplier`):** El usuario puede modificar libremente la cuenta contable de la transacción para compras esporádicas o casuales. Un checkbox interactivo *"Recordar y fijar esta cuenta permanentemente para este proveedor"* controla la persistencia de la regla:
@@ -371,6 +381,14 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-11-30 — Spec 057: Corrección de Retorno y Cierre Definitivo del Visor de Comprobantes PDF (SDD):**
+  - Creada especificación formal `specs/057-fix-pdf-viewer-exit-return/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/pdf-viewer-exit-return.test.js` (5 pruebas unitarias verificando la regla de cierre forzado `dialog:not([open]) { display: none !important; }` en CSS, estructura limpia sin flex directo y con clase `hidden` en `index.html`, gestión de `hidden` en `app.js` y escuchadores multitáctiles de retorno, alcanzando 281/281 pruebas en verde en el proyecto).
+  - Actualizado `assets/css/styles.css`: Regla defensiva `dialog:not([open]) { display: none !important; }` y `dialog[open]#modal-pdf-viewer { display: flex !important; flex-direction: column; }`.
+  - Actualizado `index.html`: Eliminadas clases `flex flex-col` de `<dialog id="modal-pdf-viewer">`, agregada clase inicial `hidden`, estructura interna envuelta en contenedor flex y agregado botón de cierre `X` en la cabecera (`#btn-close-pdf-modal-x`).
+  - Actualizado `assets/js/app.js`: Remoción de clase `hidden` en `abrirComprobantePdf`, adición obligatoria de `hidden` y reseteo de iframe en `cerrarVisorPdfModal`, y soporte de salida mediante `click`/`touchend` en `#btn-close-pdf-modal`, `#btn-close-pdf-modal-x`, `#btn-quick-back-pdf-bottom`, backdrop click y evento nativo `cancel`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v41`.
 
 - **2026-11-29 — Spec 056: Asociación Proveedor ↔ Cuenta Contable con Checkbox de Permanencia (SDD):**
   - Creada especificación formal `specs/056-asociar-proveedor-cuenta-fijar-permanencia/spec.md` (formato EARS).
