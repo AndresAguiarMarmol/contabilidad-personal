@@ -1287,6 +1287,95 @@
     });
   }
 
+  /**
+   * Ordena inmutablemente una lista de transacciones por criterio multicriterio (Spec 060)
+   * Criterios soportados: "date" | "supplier" | "category" | "account" | "amount"
+   * @param {Array} transactions Lista de transacciones
+   * @param {string} criterio "date" | "supplier" | "category" | "account" | "amount"
+   * @param {string} direccion "desc" | "asc"
+   * @param {Array} accounts Catálogo de cuentas para resolver el nombre al ordenar por "account"
+   * @returns {Array} Nueva lista ordenada
+   */
+  function ordenarTransacciones(transactions, criterio = "date", direccion = "desc", accounts = []) {
+    if (!Array.isArray(transactions)) return [];
+    const field = String(criterio || "date").toLowerCase().trim();
+    const dir = String(direccion || "desc").toLowerCase().trim() === "asc" ? "asc" : "desc";
+    if (field === "date") {
+      return ordenarTransaccionesPorFecha(transactions, dir);
+    }
+
+    const asc = dir === "asc";
+    const accNameMap = new Map();
+    if (Array.isArray(accounts)) {
+      accounts.forEach((a) => {
+        if (a && a.id) accNameMap.set(a.id, String(a.name || "").trim());
+      });
+    }
+
+    const parseTime = (raw) => {
+      if (!raw) return 0;
+      const ms = new Date(raw).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+
+    const compareStringsEmptyLast = (valA, valB) => {
+      const strA = String(valA || "").trim();
+      const strB = String(valB || "").trim();
+      if (!strA && !strB) return 0;
+      if (!strA) return 1;
+      if (!strB) return -1;
+      const cmp = strA.localeCompare(strB, "es", { sensitivity: "base", numeric: true });
+      return asc ? cmp : -cmp;
+    };
+
+    const resolveAccountLabel = (tx) => {
+      if (!tx) return "";
+      const primary = accNameMap.get(tx.accountId) || tx.accountName || tx.accountId || "";
+      if (tx.type === "transfer" && tx.toAccountId) {
+        const dest = accNameMap.get(tx.toAccountId) || tx.toAccountId;
+        return `${primary} → ${dest}`;
+      }
+      return primary;
+    };
+
+    const resolveCategoryLabel = (tx) => {
+      if (!tx) return "";
+      if (tx.type === "transfer") return "Transferencia";
+      return String(tx.category || "").trim();
+    };
+
+    return transactions.slice().sort((a, b) => {
+      let primaryCmp = 0;
+
+      if (field === "supplier") {
+        primaryCmp = compareStringsEmptyLast(a && a.supplier, b && b.supplier);
+      } else if (field === "category") {
+        primaryCmp = compareStringsEmptyLast(resolveCategoryLabel(a), resolveCategoryLabel(b));
+      } else if (field === "account") {
+        primaryCmp = compareStringsEmptyLast(resolveAccountLabel(a), resolveAccountLabel(b));
+      } else if (field === "amount") {
+        const amtA = Number(a && a.amount) || 0;
+        const amtB = Number(b && b.amount) || 0;
+        primaryCmp = asc ? (amtA - amtB) : (amtB - amtA);
+      }
+
+      if (primaryCmp !== 0) return primaryCmp;
+
+      // Desempate estable: fecha más reciente primero dentro de cada grupo
+      const timeA = parseTime(a && a.date);
+      const timeB = parseTime(b && b.date);
+      if (timeA !== timeB) return timeB - timeA;
+
+      const updA = parseTime(a && a.updatedAt);
+      const updB = parseTime(b && b.updatedAt);
+      if (updA !== updB) return updB - updA;
+
+      const idA = String((a && a.id) || "");
+      const idB = String((b && b.id) || "");
+      return idB.localeCompare(idA);
+    });
+  }
+
   function filtrarTransacciones(transactions, filtros = {}) {
     if (!Array.isArray(transactions)) return [];
 
@@ -1298,7 +1387,9 @@
     const startDate = filtros.startDate || filtros.txStartDate || "";
     const endDate = filtros.endDate || filtros.txEndDate || "";
     const referenceDate = filtros.referenceDate || null;
+    const sortBy = filtros.sortBy || filtros.txSortBy || "date";
     const sortOrder = filtros.sortOrder || filtros.txSortOrder || "desc";
+    const accounts = Array.isArray(filtros.accounts) ? filtros.accounts : [];
 
     const query = search ? search.trim().toLowerCase() : "";
     const ref = referenceDate ? new Date(referenceDate) : new Date();
@@ -1364,7 +1455,7 @@
       return true;
     });
 
-    return ordenarTransaccionesPorFecha(filtradas, sortOrder);
+    return ordenarTransacciones(filtradas, sortBy, sortOrder, accounts);
   }
 
   /**
@@ -1456,13 +1547,15 @@
   }
 
   /**
-   * Obtiene y ordena cronológicamente todos los movimientos asociados a una cuenta (Spec 008 / RF-6 & Spec 059)
+   * Obtiene y ordena todos los movimientos asociados a una cuenta (Spec 008, Spec 059 & Spec 060)
    * @param {Array} transactions 
    * @param {string} accountId 
-   * @param {string} direccion "desc" (más recientes primero, default) | "asc" (más antiguos primero)
-   * @returns {Array} Movimientos asociados ordenados por fecha
+   * @param {string} direccion "desc" (default) | "asc"
+   * @param {string} sortBy "date" (default) | "supplier" | "category" | "account" | "amount"
+   * @param {Array} accounts Catálogo opcional de cuentas
+   * @returns {Array} Movimientos asociados ordenados
    */
-  function obtenerMovimientosDeCuenta(transactions, accountId, direccion = "desc") {
+  function obtenerMovimientosDeCuenta(transactions, accountId, direccion = "desc", sortBy = "date", accounts = []) {
     if (!Array.isArray(transactions) || !accountId) return [];
     const filtrados = transactions.filter((tx) => {
       if (tx.accountId === accountId) return true;
@@ -1472,7 +1565,7 @@
       }
       return false;
     });
-    return ordenarTransaccionesPorFecha(filtrados, direccion);
+    return ordenarTransacciones(filtrados, sortBy, direccion, accounts);
   }
 
   /**
@@ -3529,6 +3622,7 @@
     aplicarAporteMeta,
     validarBackupJSON,
     ordenarTransaccionesPorFecha,
+    ordenarTransacciones,
     filtrarTransacciones,
     generarTransaccionesCSV,
     obtenerMovimientosDeCuenta,

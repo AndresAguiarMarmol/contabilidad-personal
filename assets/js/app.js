@@ -37,6 +37,7 @@
       txDateRange: "all",
       txStartDate: "",
       txEndDate: "",
+      txSortBy: "date",
       txSortOrder: "desc"
     },
     reports: {
@@ -903,10 +904,11 @@
   function openAccountDetail(accountId) {
     state.selectedAccountId = accountId;
     if (!state.accountDetailFilter) {
-      state.accountDetailFilter = { search: "", type: "all", sortOrder: "desc" };
+      state.accountDetailFilter = { search: "", type: "all", sortBy: "date", sortOrder: "desc" };
     } else {
       state.accountDetailFilter.search = "";
       state.accountDetailFilter.type = "all";
+      if (!state.accountDetailFilter.sortBy) state.accountDetailFilter.sortBy = "date";
       if (!state.accountDetailFilter.sortOrder) state.accountDetailFilter.sortOrder = "desc";
     }
     switchView("account-detail");
@@ -940,11 +942,19 @@
       credit_card: "Tarjeta de Crédito"
     };
 
+    const detailSortBy = state.accountDetailFilter?.sortBy || "date";
     const detailSortOrder = state.accountDetailFilter?.sortOrder || "desc";
+    const detailSortValue = `${detailSortBy}:${detailSortOrder}`;
+    const detailSortIndicator = (field) => {
+      if (detailSortBy === field) {
+        return `<span class="text-emerald-600 dark:text-emerald-400 font-bold">${detailSortOrder === "asc" ? "↑" : "↓"}</span>`;
+      }
+      return `<span class="text-slate-300 dark:text-slate-600 font-bold">↕</span>`;
+    };
 
-    // Obtener todos los movimientos asociados a esta cuenta ordenados por fecha (Spec 059)
+    // Obtener todos los movimientos asociados a esta cuenta ordenados multicriterio (Spec 059 & Spec 060)
     const allAccountMovements = Calculations && Calculations.obtenerMovimientosDeCuenta
-      ? Calculations.obtenerMovimientosDeCuenta(state.transactions, account.id, detailSortOrder)
+      ? Calculations.obtenerMovimientosDeCuenta(state.transactions, account.id, detailSortOrder, detailSortBy, state.accounts)
       : [];
 
     const resumen = Calculations && Calculations.calcularResumenCuenta
@@ -990,17 +1000,32 @@
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th id="th-account-detail-sort-date" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Haz clic para invertir el orden por fecha">
+                  <th id="th-account-detail-sort-date" data-detail-sort-field="date" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por fecha">
                     <span class="inline-flex items-center gap-1">
                       <span>Fecha</span>
-                      <span class="text-emerald-600 dark:text-emerald-400 font-bold">${detailSortOrder === "asc" ? "↑" : "↓"}</span>
+                      ${detailSortIndicator("date")}
                     </span>
                   </th>
                   <th class="py-3 px-4 whitespace-nowrap">Tipo</th>
                   <th class="py-3 px-4">Concepto / Detalle</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Proveedor / Beneficiario</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Categoría</th>
-                  <th class="py-3 px-4 text-right whitespace-nowrap">Monto</th>
+                  <th id="th-account-detail-sort-supplier" data-detail-sort-field="supplier" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por proveedor">
+                    <span class="inline-flex items-center gap-1">
+                      <span>Proveedor / Beneficiario</span>
+                      ${detailSortIndicator("supplier")}
+                    </span>
+                  </th>
+                  <th id="th-account-detail-sort-category" data-detail-sort-field="category" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por categoría">
+                    <span class="inline-flex items-center gap-1">
+                      <span>Categoría</span>
+                      ${detailSortIndicator("category")}
+                    </span>
+                  </th>
+                  <th id="th-account-detail-sort-amount" data-detail-sort-field="amount" class="py-3 px-4 text-right whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por monto">
+                    <span class="inline-flex items-center justify-end gap-1">
+                      <span>Monto</span>
+                      ${detailSortIndicator("amount")}
+                    </span>
+                  </th>
                   <th class="py-3 px-4 text-center whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
@@ -1213,9 +1238,15 @@
             <option value="income" ${typeVal === 'income' ? 'selected' : ''}>Ingresos (+)</option>
             <option value="transfer" ${typeVal === 'transfer' ? 'selected' : ''}>Transferencias (↔)</option>
           </select>
-          <select id="account-detail-sort" title="Ordenar movimientos por fecha" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
-            <option value="desc" ${detailSortOrder === 'desc' ? 'selected' : ''}>Fecha: Más recientes ↓</option>
-            <option value="asc" ${detailSortOrder === 'asc' ? 'selected' : ''}>Fecha: Más antiguos ↑</option>
+          <select id="account-detail-sort" title="Organizar movimientos" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+            <option value="date:desc" ${detailSortValue === 'date:desc' ? 'selected' : ''}>Fecha: Más recientes ↓</option>
+            <option value="date:asc" ${detailSortValue === 'date:asc' ? 'selected' : ''}>Fecha: Más antiguos ↑</option>
+            <option value="supplier:asc" ${detailSortValue === 'supplier:asc' ? 'selected' : ''}>Proveedor: A → Z</option>
+            <option value="supplier:desc" ${detailSortValue === 'supplier:desc' ? 'selected' : ''}>Proveedor: Z → A</option>
+            <option value="category:asc" ${detailSortValue === 'category:asc' ? 'selected' : ''}>Categoría: A → Z</option>
+            <option value="category:desc" ${detailSortValue === 'category:desc' ? 'selected' : ''}>Categoría: Z → A</option>
+            <option value="amount:desc" ${detailSortValue === 'amount:desc' ? 'selected' : ''}>Monto: Mayor a menor ↓</option>
+            <option value="amount:asc" ${detailSortValue === 'amount:asc' ? 'selected' : ''}>Monto: Menor a mayor ↑</option>
           </select>
         </div>
       </div>
@@ -1238,7 +1269,7 @@
       solicitarEliminarCuentaFinanciera(account.id);
     });
 
-    // Vincular búsqueda, tipo y orden por fecha en la pantalla de la cuenta
+    // Vincular búsqueda, tipo y orden multicriterio en la pantalla de la cuenta
     document.getElementById("account-detail-search")?.addEventListener("input", (e) => {
       if (!state.accountDetailFilter) state.accountDetailFilter = {};
       state.accountDetailFilter.search = e.target.value;
@@ -1253,14 +1284,32 @@
 
     document.getElementById("account-detail-sort")?.addEventListener("change", (e) => {
       if (!state.accountDetailFilter) state.accountDetailFilter = {};
-      state.accountDetailFilter.sortOrder = e.target.value === "asc" ? "asc" : "desc";
+      const val = String(e.target.value || "date:desc");
+      if (val.includes(":")) {
+        const [field, dir] = val.split(":");
+        state.accountDetailFilter.sortBy = field || "date";
+        state.accountDetailFilter.sortOrder = dir === "asc" ? "asc" : "desc";
+      } else {
+        state.accountDetailFilter.sortBy = "date";
+        state.accountDetailFilter.sortOrder = val === "asc" ? "asc" : "desc";
+      }
       renderAccountDetailView();
     });
 
-    document.getElementById("th-account-detail-sort-date")?.addEventListener("click", () => {
-      if (!state.accountDetailFilter) state.accountDetailFilter = {};
-      state.accountDetailFilter.sortOrder = (state.accountDetailFilter.sortOrder === "asc") ? "desc" : "asc";
-      renderAccountDetailView();
+    container.querySelectorAll("th[data-detail-sort-field]").forEach((th) => {
+      th.addEventListener("click", () => {
+        if (!state.accountDetailFilter) state.accountDetailFilter = {};
+        const field = th.getAttribute("data-detail-sort-field") || "date";
+        const currentField = state.accountDetailFilter.sortBy || "date";
+        const currentDir = state.accountDetailFilter.sortOrder === "asc" ? "asc" : "desc";
+        if (currentField === field) {
+          state.accountDetailFilter.sortOrder = currentDir === "asc" ? "desc" : "asc";
+        } else {
+          state.accountDetailFilter.sortBy = field;
+          state.accountDetailFilter.sortOrder = (field === "date" || field === "amount") ? "desc" : "asc";
+        }
+        renderAccountDetailView();
+      });
     });
 
     // Vincular botones para crear nuevo movimiento en esta cuenta
@@ -1779,20 +1828,30 @@
       categoryFilterEl.innerHTML = opts.join("");
     }
 
-    // Sincronizar controles visuales de ordenamiento por fecha (Spec 059)
+    // Sincronizar controles visuales de ordenamiento multicriterio (Spec 059 & Spec 060)
+    const activeSortBy = state.filters.txSortBy || "date";
     const activeSortOrder = state.filters.txSortOrder === "asc" ? "asc" : "desc";
+    const activeSortValue = `${activeSortBy}:${activeSortOrder}`;
     const sortOrderSelect = document.getElementById("tx-sort-order");
-    if (sortOrderSelect && sortOrderSelect.value !== activeSortOrder) {
-      sortOrderSelect.value = activeSortOrder;
+    if (sortOrderSelect && sortOrderSelect.value !== activeSortValue) {
+      sortOrderSelect.value = activeSortValue;
     }
-    const sortIndicatorEl = document.getElementById("tx-sort-date-indicator");
-    if (sortIndicatorEl) {
-      sortIndicatorEl.textContent = activeSortOrder === "asc" ? "↑" : "↓";
-    }
+    document.querySelectorAll("[data-sort-indicator]").forEach((el) => {
+      const field = el.getAttribute("data-sort-indicator");
+      if (field === activeSortBy) {
+        el.textContent = activeSortOrder === "asc" ? "↑" : "↓";
+        el.className = "text-emerald-600 dark:text-emerald-400 font-bold";
+      } else {
+        el.textContent = "↕";
+        el.className = "text-slate-300 dark:text-slate-600 font-bold";
+      }
+    });
 
     const filtered = Calculations && Calculations.filtrarTransacciones
-      ? Calculations.filtrarTransacciones(state.transactions, state.filters)
-      : state.transactions;
+      ? Calculations.filtrarTransacciones(state.transactions, { ...state.filters, accounts: state.accounts })
+      : (Calculations && Calculations.ordenarTransacciones
+        ? Calculations.ordenarTransacciones(state.transactions, activeSortBy, activeSortOrder, state.accounts)
+        : state.transactions);
 
     if (filtered.length === 0) {
       tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No hay movimientos que coincidan con los filtros aplicados.</td></tr>`;
@@ -6509,20 +6568,39 @@
       renderTransactions();
     });
 
-    // Ordenamiento cronológico de movimientos por fecha (Spec 059)
+    // Ordenamiento multicriterio de movimientos: Fecha, Proveedor, Categoría, Cuenta y Monto (Spec 059 & Spec 060)
     document.getElementById("tx-sort-order")?.addEventListener("change", (e) => {
-      state.filters.txSortOrder = e.target.value === "asc" ? "asc" : "desc";
+      const val = String(e.target.value || "date:desc");
+      if (val.includes(":")) {
+        const [field, dir] = val.split(":");
+        state.filters.txSortBy = field || "date";
+        state.filters.txSortOrder = dir === "asc" ? "asc" : "desc";
+      } else {
+        state.filters.txSortBy = "date";
+        state.filters.txSortOrder = val === "asc" ? "asc" : "desc";
+      }
       renderTransactions();
     });
 
-    document.getElementById("th-tx-sort-date")?.addEventListener("click", () => {
-      state.filters.txSortOrder = (state.filters.txSortOrder === "asc") ? "desc" : "asc";
-      renderTransactions();
+    document.querySelectorAll("#view-transactions th[data-sort-field]").forEach((th) => {
+      th.addEventListener("click", () => {
+        const field = th.getAttribute("data-sort-field") || "date";
+        const currentField = state.filters.txSortBy || "date";
+        const currentDir = state.filters.txSortOrder === "asc" ? "asc" : "desc";
+        if (currentField === field) {
+          state.filters.txSortOrder = currentDir === "asc" ? "desc" : "asc";
+        } else {
+          state.filters.txSortBy = field;
+          // Dirección natural: desc para fecha y monto, asc (A->Z) para textos
+          state.filters.txSortOrder = (field === "date" || field === "amount") ? "desc" : "asc";
+        }
+        renderTransactions();
+      });
     });
 
     document.getElementById("btn-export-csv")?.addEventListener("click", () => {
       const filtered = Calculations && Calculations.filtrarTransacciones
-        ? Calculations.filtrarTransacciones(state.transactions, state.filters)
+        ? Calculations.filtrarTransacciones(state.transactions, { ...state.filters, accounts: state.accounts })
         : state.transactions;
 
       if (!filtered || filtered.length === 0) {

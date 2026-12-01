@@ -13,10 +13,10 @@ const appContent = fs.readFileSync(appPath, "utf-8");
 const Calculations = require("../assets/js/financeCalculations.js");
 
 test("Spec 038 - RF-1: index.html incluye columna Proveedor / Beneficiario en la cabecera del Libro de Movimientos", () => {
-  // Buscar la sección de transactions table y verificar el encabezado
+  // Buscar la sección de transactions table y verificar el encabezado (compatible con indicador de orden Spec 060)
   assert.match(
     indexContent,
-    /<th[^>]*>Proveedor(?:\s*\/\s*Beneficiario)?<\/th>/i,
+    /<th[^>]*>[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?[\s\S]*?<\/th>/i,
     "La cabecera de la tabla de movimientos en index.html debe incluir la columna Proveedor / Beneficiario"
   );
 });
@@ -40,7 +40,7 @@ test("Spec 038 - RF-2: app.js renderiza la celda de Proveedor / Beneficiario en 
 test("Spec 038 - RF-3: app.js incluye columna Proveedor en la tabla de Detalle de Cuenta (renderAccountDetailView)", () => {
   assert.match(
     appContent,
-    /<th[^>]*>Proveedor(?:\s*\/\s*Beneficiario)?<\/th>/i,
+    /<th[^>]*>[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?[\s\S]*?<\/th>/i,
     "renderAccountDetailView debe incluir la columna Proveedor / Beneficiario en la cabecera de su tabla"
   );
 });

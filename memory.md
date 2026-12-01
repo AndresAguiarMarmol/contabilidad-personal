@@ -64,6 +64,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Ordenamiento Multicriterio de Movimientos: Fecha, Proveedor, Categoría, Cuenta y Monto (Spec 060):**
+  - **Función Pura General (`Calculations.ordenarTransacciones`):** Ordena inmutablemente listas de transacciones según el criterio (`"date"`, `"supplier"`, `"category"`, `"account"`, `"amount"`) y dirección (`"desc"` o `"asc"`), resolviendo el nombre real de las cuentas desde `accounts`, comparando textos en español de forma insensible a mayúsculas/acentos (`es`, `sensitivity: "base"`), enviando valores de texto vacíos siempre al final y desempatando cualquier grupo por fecha más reciente (`date desc`), `updatedAt` e `id`.
+  - **Integración Completa:** `Calculations.filtrarTransacciones()` acepta `txSortBy`/`sortBy`, `txSortOrder`/`sortOrder` y `accounts`; `Calculations.obtenerMovimientosDeCuenta()` soporta dirección y criterio multicriterio; la exportación CSV (`#btn-export-csv`) respeta el orden activo incluyendo nombres de cuenta.
+  - **UI Interactiva en Libro de Movimientos y Detalle de Cuenta:** El selector `#tx-sort-order` en `index.html` ofrece las 10 combinaciones agrupadas (Fecha, Proveedor, Categoría, Cuenta y Monto, asc/desc) y las 5 cabeceras de columna (`#th-tx-sort-date`, `#th-tx-sort-supplier`, `#th-tx-sort-category`, `#th-tx-sort-account`, `#th-tx-sort-amount`) son clickeables con indicadores visuales sincronizados (`↓`, `↑`, `↕`). En Detalle de Cuenta (`renderAccountDetailView`), `#account-detail-sort` y las cabeceras permiten ordenar por Fecha, Proveedor, Categoría y Monto.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/sort-transactions-multicriteria.test.js` (6/6 pruebas aprobadas; 305/305 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Organización Cronológica de Movimientos por Fecha (Spec 059):**
   - **Función Pura Determinista (`Calculations.ordenarTransaccionesPorFecha`):** Ordena inmutablemente listas de transacciones por `tx.date` en orden `"desc"` (más recientes primero, por defecto) o `"asc"` (más antiguos primero), tolerando fechas inválidas o ausentes y desempatando de forma determinista por `updatedAt` e `id`.
   - **Garantía Transversal en Filtrado, Cuentas, Dashboard y Persistencia:** `Calculations.filtrarTransacciones()` ordena siempre el resultado por fecha (`filtros.sortOrder || filtros.txSortOrder || "desc"`), asegurando coherencia tanto en la tabla del Libro de Movimientos como en la exportación CSV. `Calculations.obtenerMovimientosDeCuenta(transactions, accountId, direccion)` soporta dirección `"desc"` y `"asc"`. `loadStateFromStorage()`, `openTransactionModal()` (estándar y split), `fusionarEstadoContable()` y `renderDashboard()` mantienen y presentan los movimientos siempre ordenados por fecha.
@@ -393,6 +399,15 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-01 — Spec 060: Ordenamiento Multicriterio de Movimientos por Fecha, Proveedor, Categoría, Cuenta y Monto (SDD):**
+  - Creada especificación formal `specs/060-organizar-movimientos-multicriterio/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/sort-transactions-multicriteria.test.js` (6 pruebas unitarias verificando ordenamiento por Proveedor con vacíos al final, Categoría, nombre real de Cuenta, Monto asc/desc, integración en `filtrarTransacciones`/`obtenerMovimientosDeCuenta` y presencia de controles/cabeceras UI, alcanzando 305/305 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Implementada y exportada `ordenarTransacciones(transactions, criterio, direccion, accounts)`; integradas las opciones `txSortBy`/`sortBy` y `accounts` en `filtrarTransacciones` y `obtenerMovimientosDeCuenta`.
+  - Actualizado `index.html`: Ampliado `#tx-sort-order` con las 10 combinaciones por Fecha, Proveedor, Categoría, Cuenta y Monto (asc/desc) y habilitadas cabeceras clickeables en las 5 columnas (`#th-tx-sort-date`, `#th-tx-sort-supplier`, `#th-tx-sort-category`, `#th-tx-sort-account`, `#th-tx-sort-amount`) con indicadores visuales.
+  - Actualizado `assets/js/app.js`: Añadido `state.filters.txSortBy`, sincronización reactiva de indicadores de columna y selector en `renderTransactions`, soporte multicriterio en `renderAccountDetailView` (`#account-detail-sort` y cabeceras clickeables) y paso de `accounts` en la exportación CSV (`#btn-export-csv`).
+  - Actualizado `tests/transactions-supplier-column.test.js` para admitir el marcado interno de indicadores de ordenamiento dentro de `<th>`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v45`.
 
 - **2026-12-01 — Spec 059: Organización Cronológica de Movimientos por Fecha (SDD):**
   - Creada especificación formal `specs/059-organizar-movimientos-por-fecha/spec.md` (formato EARS).
