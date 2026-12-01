@@ -388,6 +388,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 3. Historial de cambios
 
+- **2026-12-01 — Hotfix de Arranque y Blindaje Sintáctico (`app.js`):**
+  - Corregido error de sintaxis (`SyntaxError`) introducido por dos bloques duplicados sin cerrar en `assets/js/app.js` (líneas 211 y 6715) que impedían la carga del script y dejaban congelada la pantalla de inicio "ContaPro".
+  - Protegido `startApp()` en `assets/js/app.js` mediante `try / catch / finally { dismissSplashScreen(); }` para garantizar que el splash screen siempre se desvanezca incluso ante cualquier excepción de arranque.
+  - Creada suite automatizada permanente `tests/syntax-integrity.test.js` (8 pruebas con `node:vm`) que valida la compilación sintáctica de todos los archivos JS del proyecto (`app.js`, `financeCalculations.js`, `storage.js`, `dbAdapter.js`, `license.js`, `mockData.js`, `sw.js`) en cada ejecución de pruebas (294/294 pruebas totales en verde).
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v43`.
+
 - **2026-12-01 — Spec 058: Corrección de Desaparición de Cuentas Recién Creadas en Plan de Cuentas por Lápidas Remotas (SDD):**
   - Creada especificación formal `specs/058-fix-plan-account-tombstone-recreation/spec.md` (formato EARS).
   - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/plan-account-recreation-sync.test.js` (5 pruebas unitarias verificando supervivencia de `5.06.01.01 - Regalos` frente a lápida remota de código, tolerancia ante desfase de reloj móvil, simetría remota, respeto estricto de eliminaciones por ID exacto y limpieza de `deletedPlanAccounts`, alcanzando 286/286 pruebas totales en verde).

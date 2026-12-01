@@ -211,8 +211,6 @@
       URL.revokeObjectURL(activePdfBlobUrl);
       activePdfBlobUrl = null;
     }
-    if (modal && modal.open) {
-      modal.close();
     if (modal) {
       if (modal.open) {
         modal.close();
@@ -6712,10 +6710,6 @@
     const modal = document.getElementById("app-modal");
     document.getElementById("modal-close-btn")?.addEventListener("click", () => modal?.close());
 
-    // Visor Integrado de PDF (Spec 047)
-    document.getElementById("btn-close-pdf-modal")?.addEventListener("click", cerrarVisorPdfModal);
-    document.getElementById("btn-quick-back-pdf-bottom")?.addEventListener("click", cerrarVisorPdfModal);
-    document.getElementById("modal-pdf-viewer")?.addEventListener("cancel", () => {
     // Visor Integrado de PDF (Spec 047 y Spec 057)
     const btnClosePdfModal = document.getElementById("btn-close-pdf-modal");
     btnClosePdfModal?.addEventListener("click", cerrarVisorPdfModal);
@@ -7489,25 +7483,30 @@
 
   // Arranque inmediato y defensivo
   function startApp() {
-    initTheme();
-    initNavigation();
-    if (Storage && Storage.getAuthSession) {
-      const session = Storage.getAuthSession();
-      if (session && session.uid && Storage.setActiveUid) {
-        Storage.setActiveUid(session.uid);
+    try {
+      initTheme();
+      initNavigation();
+      if (Storage && Storage.getAuthSession) {
+        const session = Storage.getAuthSession();
+        if (session && session.uid && Storage.setActiveUid) {
+          Storage.setActiveUid(session.uid);
+        }
       }
+      loadStateFromStorage();
+      initFiltersAndEvents();
+      initAuthGateEvents();
+      initLicenseEventListeners();
+      initLicensing();
+      const autorizado = evaluarAccesoAuth();
+      // Auto-sincronización multi-dispositivo en segundo plano si está autorizado
+      if (autorizado && typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
+        triggerAutoSync({ notify: false });
+      }
+    } catch (err) {
+      console.error("[ContaPro] Error durante el arranque:", err);
+    } finally {
+      dismissSplashScreen();
     }
-    loadStateFromStorage();
-    initFiltersAndEvents();
-    initAuthGateEvents();
-    initLicenseEventListeners();
-    initLicensing();
-    const autorizado = evaluarAccesoAuth();
-    // Auto-sincronización multi-dispositivo en segundo plano si está autorizado
-    if (autorizado && typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-      triggerAutoSync({ notify: false });
-    }
-    dismissSplashScreen();
   }
 
   if (document.readyState === "loading") {
