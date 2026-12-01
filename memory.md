@@ -64,6 +64,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Organización Cronológica de Movimientos por Fecha (Spec 059):**
+  - **Función Pura Determinista (`Calculations.ordenarTransaccionesPorFecha`):** Ordena inmutablemente listas de transacciones por `tx.date` en orden `"desc"` (más recientes primero, por defecto) o `"asc"` (más antiguos primero), tolerando fechas inválidas o ausentes y desempatando de forma determinista por `updatedAt` e `id`.
+  - **Garantía Transversal en Filtrado, Cuentas, Dashboard y Persistencia:** `Calculations.filtrarTransacciones()` ordena siempre el resultado por fecha (`filtros.sortOrder || filtros.txSortOrder || "desc"`), asegurando coherencia tanto en la tabla del Libro de Movimientos como en la exportación CSV. `Calculations.obtenerMovimientosDeCuenta(transactions, accountId, direccion)` soporta dirección `"desc"` y `"asc"`. `loadStateFromStorage()`, `openTransactionModal()` (estándar y split), `fusionarEstadoContable()` y `renderDashboard()` mantienen y presentan los movimientos siempre ordenados por fecha.
+  - **Controles Interactivos de Ordenamiento en UI:** El Libro de Movimientos (`index.html`) incorpora el selector `#tx-sort-order` (*"Fecha: Más recientes ↓"* / *"Fecha: Más antiguos ↑"*) y la cabecera clickeable `#th-tx-sort-date` con indicador `#tx-sort-date-indicator`. La vista de Detalle de Cuenta (`renderAccountDetailView`) incluye sus equivalentes `#account-detail-sort` y `#th-account-detail-sort-date`.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/sort-transactions-by-date.test.js` (5/5 pruebas aprobadas; 299/299 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Resolución Segura de Lápidas en Plan de Cuentas y Recreación de Códigos (Spec 058):**
   - **Causa Raíz Resuelta:** Al eliminar una cuenta/subcuenta del Plan de Cuentas, se registraba tanto su `id` único como su código contable reutilizable (`target.code`, ej. `5.06.01.01`) en `deletedPlanAccounts`, subiéndolo a Cloud Firestore. Al volver a crear una nueva subcuenta bajo el mismo padre, `generarSiguienteCodigoSubcuenta()` sugería nuevamente ese mismo código (`5.06.01.01` - *Regalos*). Aunque `openPlanAccountModal` retiraba el código de `deletedPlanAccounts` localmente, segundos después `triggerAutoSync()` descargaba `remote.deletedPlanAccounts` de Firestore y `fusionarEstadoContable()` realizaba una unión ciega de lápidas (`new Set([...localDeletedPlan, ...remoteDeletedPlan])`), eliminando automáticamente la cuenta recién creada.
   - **Saneamiento en `fusionarEstadoContable()` (`assets/js/financeCalculations.js`):** Se separan `localDeletedPlanSet` y `remoteDeletedPlanSet` mediante `resolverVigenciaCuentaPlan()`. Si una cuenta activa en un dispositivo NO tiene su `id` exacto eliminado en el otro lado, pero colisiona únicamente con una lápida heredada por código contable (`p.code`), y la cuenta es nueva (`createdAt` presente) o tiene timestamp (`updatedAt`/`createdAt`) estrictamente posterior al `updatedAt` del workspace del otro lado, la cuenta prevalece y purga `p.code` de `mergedState.deletedPlanAccounts`, saneando automáticamente Cloud Firestore. Las eliminaciones por `id` exacto y las pruebas de Spec 016 y Spec 051 continúan respetándose íntegramente.
@@ -387,6 +393,14 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-01 — Spec 059: Organización Cronológica de Movimientos por Fecha (SDD):**
+  - Creada especificación formal `specs/059-organizar-movimientos-por-fecha/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/sort-transactions-by-date.test.js` (5 pruebas unitarias verificando `ordenarTransaccionesPorFecha`, manejo defensivo de fechas inválidas, ordenamiento en `filtrarTransacciones`, orden asc/desc en `obtenerMovimientosDeCuenta` y presencia de controles UI, alcanzando 299/299 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Implementada y exportada `ordenarTransaccionesPorFecha(transactions, direccion = "desc")`; integrada en `filtrarTransacciones`, `obtenerMovimientosDeCuenta` y `fusionarEstadoContable`.
+  - Actualizado `index.html`: Incorporado selector `#tx-sort-order` en la barra de filtros del Libro de Movimientos y cabecera interactiva `#th-tx-sort-date` con indicador `#tx-sort-date-indicator`.
+  - Actualizado `assets/js/app.js`: Añadido estado `state.filters.txSortOrder`, ordenamiento automático al cargar (`loadStateFromStorage`), al guardar/editar movimientos estándar y split (`openTransactionModal`), en los Últimos Movimientos del Dashboard (`renderDashboard`), y controles interactivos `#tx-sort-order`, `#th-tx-sort-date`, `#account-detail-sort` y `#th-account-detail-sort-date`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v44`.
 
 - **2026-12-01 — Hotfix de Arranque y Blindaje Sintáctico (`app.js`):**
   - Corregido error de sintaxis (`SyntaxError`) introducido por dos bloques duplicados sin cerrar en `assets/js/app.js` (líneas 211 y 6715) que impedían la carga del script y dejaban congelada la pantalla de inicio "ContaPro".

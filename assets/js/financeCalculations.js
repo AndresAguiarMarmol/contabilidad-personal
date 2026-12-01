@@ -1252,6 +1252,41 @@
    * @param {Object} filtros 
    * @returns {Array} Transacciones filtradas
    */
+  /**
+   * Ordena inmutablemente una lista de transacciones por fecha con desempate estable (Spec 059)
+   * @param {Array} transactions Lista de transacciones
+   * @param {string} direccion "desc" (más recientes primero, default) | "asc" (más antiguos primero)
+   * @returns {Array} Nueva lista ordenada cronológicamente
+   */
+  function ordenarTransaccionesPorFecha(transactions, direccion = "desc") {
+    if (!Array.isArray(transactions)) return [];
+    const asc = String(direccion || "desc").toLowerCase().trim() === "asc";
+
+    const parseTime = (raw) => {
+      if (!raw) return 0;
+      const ms = new Date(raw).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+
+    return transactions.slice().sort((a, b) => {
+      const timeA = parseTime(a && a.date);
+      const timeB = parseTime(b && b.date);
+      if (timeA !== timeB) {
+        return asc ? (timeA - timeB) : (timeB - timeA);
+      }
+
+      const updA = parseTime(a && a.updatedAt);
+      const updB = parseTime(b && b.updatedAt);
+      if (updA !== updB) {
+        return asc ? (updA - updB) : (updB - updA);
+      }
+
+      const idA = String((a && a.id) || "");
+      const idB = String((b && b.id) || "");
+      return asc ? idA.localeCompare(idB) : idB.localeCompare(idA);
+    });
+  }
+
   function filtrarTransacciones(transactions, filtros = {}) {
     if (!Array.isArray(transactions)) return [];
 
@@ -1263,6 +1298,7 @@
     const startDate = filtros.startDate || filtros.txStartDate || "";
     const endDate = filtros.endDate || filtros.txEndDate || "";
     const referenceDate = filtros.referenceDate || null;
+    const sortOrder = filtros.sortOrder || filtros.txSortOrder || "desc";
 
     const query = search ? search.trim().toLowerCase() : "";
     const ref = referenceDate ? new Date(referenceDate) : new Date();
@@ -1275,7 +1311,7 @@
     // Fecha límite para 3 meses
     const ninetyDaysAgo = new Date(ref.getTime() - (90 * 24 * 60 * 60 * 1000));
 
-    return transactions.filter(tx => {
+    const filtradas = transactions.filter(tx => {
       // Filtro por tipo
       if (type && type !== "all" && tx.type !== type) {
         return false;
@@ -1327,6 +1363,8 @@
 
       return true;
     });
+
+    return ordenarTransaccionesPorFecha(filtradas, sortOrder);
   }
 
   /**
@@ -1418,23 +1456,23 @@
   }
 
   /**
-   * Obtiene y ordena cronológicamente todos los movimientos asociados a una cuenta (Spec 008 / RF-6)
+   * Obtiene y ordena cronológicamente todos los movimientos asociados a una cuenta (Spec 008 / RF-6 & Spec 059)
    * @param {Array} transactions 
    * @param {string} accountId 
-   * @returns {Array} Movimientos asociados ordenados de más reciente a más antiguo
+   * @param {string} direccion "desc" (más recientes primero, default) | "asc" (más antiguos primero)
+   * @returns {Array} Movimientos asociados ordenados por fecha
    */
-  function obtenerMovimientosDeCuenta(transactions, accountId) {
+  function obtenerMovimientosDeCuenta(transactions, accountId, direccion = "desc") {
     if (!Array.isArray(transactions) || !accountId) return [];
-    return transactions
-      .filter((tx) => {
-        if (tx.accountId === accountId) return true;
-        if (tx.toAccountId === accountId) return true;
-        if (Boolean(tx.isSplit && Array.isArray(tx.splitLines))) {
-          return tx.splitLines.some((l) => l.targetAccountId === accountId);
-        }
-        return false;
-      })
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
+    const filtrados = transactions.filter((tx) => {
+      if (tx.accountId === accountId) return true;
+      if (tx.toAccountId === accountId) return true;
+      if (Boolean(tx.isSplit && Array.isArray(tx.splitLines))) {
+        return tx.splitLines.some((l) => l.targetAccountId === accountId);
+      }
+      return false;
+    });
+    return ordenarTransaccionesPorFecha(filtrados, direccion);
   }
 
   /**
@@ -2333,8 +2371,7 @@
       }
     });
 
-    const mergedTransactions = Array.from(txMap.values());
-    mergedTransactions.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    const mergedTransactions = ordenarTransaccionesPorFecha(Array.from(txMap.values()), "desc");
 
     // 2. Fusionar cuentas sin duplicados por ID con resolución temporal LWW (Spec 035 & Spec 037)
     let hasAccountsUpdated = false;
@@ -3491,6 +3528,7 @@
     calcularProgresoMeta,
     aplicarAporteMeta,
     validarBackupJSON,
+    ordenarTransaccionesPorFecha,
     filtrarTransacciones,
     generarTransaccionesCSV,
     obtenerMovimientosDeCuenta,
