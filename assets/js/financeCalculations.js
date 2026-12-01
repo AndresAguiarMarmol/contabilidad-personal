@@ -2274,9 +2274,11 @@
     const localPlan = Array.isArray(local.planAccounts) ? local.planAccounts : [];
     const remotePlan = Array.isArray(remote.planAccounts) ? remote.planAccounts : [];
 
-    // Listas de eliminados (Tombstones - Spec 016)
+    // Listas de eliminados (Tombstones - Spec 016 & Spec 058)
     const localDeletedPlan = Array.isArray(local.deletedPlanAccounts) ? local.deletedPlanAccounts : [];
     const remoteDeletedPlan = Array.isArray(remote.deletedPlanAccounts) ? remote.deletedPlanAccounts : [];
+    const localDeletedPlanSet = new Set(localDeletedPlan);
+    const remoteDeletedPlanSet = new Set(remoteDeletedPlan);
     const deletedPlanSet = new Set([...localDeletedPlan, ...remoteDeletedPlan]);
 
     const localDeletedBudgets = Array.isArray(local.deletedBudgets) ? local.deletedBudgets : [];
@@ -2436,23 +2438,56 @@
     });
     const mergedGoals = Array.from(goalMap.values());
 
-    // 5. Fusionar plan de cuentas personalizado con resolución LWW y detección de cambios (Spec 051)
+    // 5. Fusionar plan de cuentas personalizado con resolución LWW y saneamiento de lápidas obsoletas de código (Spec 051 & Spec 058)
     let hasPlanAccountsUpdated = false;
     const planMap = new Map();
+
+    const resolverVigenciaCuentaPlan = (p, ownDeletedSet, otherDeletedSet, otherWsTime) => {
+      if (!p || (!p.id && !p.code)) return { activa: false, purgarCodigo: false };
+      if ((p.id && ownDeletedSet.has(p.id)) || (p.code && ownDeletedSet.has(p.code))) {
+        return { activa: false, purgarCodigo: false };
+      }
+      // Si el otro dispositivo eliminó esta instancia exacta por su ID único, respetar la eliminación
+      if (p.id && otherDeletedSet.has(p.id)) {
+        return { activa: false, purgarCodigo: false };
+      }
+      // Si el otro dispositivo solo tiene una lápida heredada por código contable (NO por este ID único):
+      // una cuenta recién creada (con createdAt) o editada posteriormente al workspace remoto supera y purga la lápida obsoleta
+      if (p.code && otherDeletedSet.has(p.code)) {
+        const updatedTime = p.updatedAt ? new Date(p.updatedAt).getTime() : 0;
+        const createdTime = p.createdAt ? new Date(p.createdAt).getTime() : 0;
+        const pTime = Math.max(isNaN(updatedTime) ? 0 : updatedTime, isNaN(createdTime) ? 0 : createdTime);
+        const superaPorTimestamp = otherWsTime > 0 && pTime > otherWsTime;
+        const esNuevaCuentaConIdPropio = Boolean(p.createdAt);
+        if (esNuevaCuentaConIdPropio || superaPorTimestamp) {
+          return { activa: true, purgarCodigo: true };
+        }
+        return { activa: false, purgarCodigo: false };
+      }
+      return { activa: true, purgarCodigo: false };
+    };
+
     localPlan.forEach(p => {
-      if (p && (p.id || p.code)) {
+      const estado = resolverVigenciaCuentaPlan(p, localDeletedPlanSet, remoteDeletedPlanSet, remoteWsTime);
+      if (estado.activa) {
         const key = p.code || p.id;
-        if (!deletedPlanSet.has(p.code) && !deletedPlanSet.has(p.id)) {
-          planMap.set(key, { ...p });
+        planMap.set(key, { ...p });
+        if (estado.purgarCodigo && p.code) {
+          deletedPlanSet.delete(p.code);
         }
       }
     });
+
     remotePlan.forEach(p => {
-      if (!p || (!p.id && !p.code)) return;
+      const estado = resolverVigenciaCuentaPlan(p, remoteDeletedPlanSet, localDeletedPlanSet, localWsTime);
+      if (!estado.activa) return;
+      if (estado.purgarCodigo && p.code) {
+        deletedPlanSet.delete(p.code);
+      }
       const key = p.code || p.id;
-      if (deletedPlanSet.has(p.code) || deletedPlanSet.has(p.id)) return;
       if (!planMap.has(key)) {
         planMap.set(key, { ...p });
+        hasPlanAccountsUpdated = true;
       } else {
         const existing = planMap.get(key);
         const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;

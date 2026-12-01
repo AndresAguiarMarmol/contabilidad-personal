@@ -64,6 +64,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Resolución Segura de Lápidas en Plan de Cuentas y Recreación de Códigos (Spec 058):**
+  - **Causa Raíz Resuelta:** Al eliminar una cuenta/subcuenta del Plan de Cuentas, se registraba tanto su `id` único como su código contable reutilizable (`target.code`, ej. `5.06.01.01`) en `deletedPlanAccounts`, subiéndolo a Cloud Firestore. Al volver a crear una nueva subcuenta bajo el mismo padre, `generarSiguienteCodigoSubcuenta()` sugería nuevamente ese mismo código (`5.06.01.01` - *Regalos*). Aunque `openPlanAccountModal` retiraba el código de `deletedPlanAccounts` localmente, segundos después `triggerAutoSync()` descargaba `remote.deletedPlanAccounts` de Firestore y `fusionarEstadoContable()` realizaba una unión ciega de lápidas (`new Set([...localDeletedPlan, ...remoteDeletedPlan])`), eliminando automáticamente la cuenta recién creada.
+  - **Saneamiento en `fusionarEstadoContable()` (`assets/js/financeCalculations.js`):** Se separan `localDeletedPlanSet` y `remoteDeletedPlanSet` mediante `resolverVigenciaCuentaPlan()`. Si una cuenta activa en un dispositivo NO tiene su `id` exacto eliminado en el otro lado, pero colisiona únicamente con una lápida heredada por código contable (`p.code`), y la cuenta es nueva (`createdAt` presente) o tiene timestamp (`updatedAt`/`createdAt`) estrictamente posterior al `updatedAt` del workspace del otro lado, la cuenta prevalece y purga `p.code` de `mergedState.deletedPlanAccounts`, saneando automáticamente Cloud Firestore. Las eliminaciones por `id` exacto y las pruebas de Spec 016 y Spec 051 continúan respetándose íntegramente.
+  - **Lápidas por ID Único (`assets/js/app.js`):** Al eliminar una cuenta del plan que posee `target.id`, se guarda únicamente su identificador único (`target.id`) en `state.deletedPlanAccounts` para evitar envenenar códigos contables reutilizables en futuras creaciones. Al crear una cuenta nueva en `openPlanAccountModal`, se estampan `createdAt` y `updatedAt` (ISO) y se incluye autogeneración de código de respaldo cuando el campo oculto de código (Spec 055) está vacío para cuentas principales.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/plan-account-recreation-sync.test.js` con 5/5 pruebas aprobadas (286/286 pruebas totales en verde en el proyecto).
+
 - **Blindaje y Retorno Seguro del Visor de Comprobantes PDF (Spec 057):**
   - **Causa Raíz Resuelta:** En navegadores móviles WebKit (iOS Safari) y Chromium, las clases utilitarias de flexbox (`class="... flex flex-col ..."`) aplicadas directamente sobre `<dialog id="modal-pdf-viewer">` prevalecen por especificidad de autor sobre la regla por defecto del User-Agent (`dialog:not([open]) { display: none; }`). Al invocar `modal.close()`, el diálogo pierde su pseudo-estado `[open]` y sale de la capa superior (*top-layer*), pero mantiene `display: flex;`, renderizándose como bloque estático al final del DOM visual (por debajo de `#app-footer` al pie de página). Como `modal.open` ya es `false`, pulsar repetidamente "Volver" no producía ningún efecto, bloqueando al usuario sin retorno.
   - **Blindaje CSS Defensivo:** En `styles.css` se declara `dialog:not([open]) { display: none !important; }` y `dialog[open]#modal-pdf-viewer { display: flex !important; flex-direction: column; }`, asegurando que ningún diálogo cerrado pueda renderizarse en el flujo normal bajo ninguna circunstancia.
@@ -381,6 +387,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-01 — Spec 058: Corrección de Desaparición de Cuentas Recién Creadas en Plan de Cuentas por Lápidas Remotas (SDD):**
+  - Creada especificación formal `specs/058-fix-plan-account-tombstone-recreation/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/plan-account-recreation-sync.test.js` (5 pruebas unitarias verificando supervivencia de `5.06.01.01 - Regalos` frente a lápida remota de código, tolerancia ante desfase de reloj móvil, simetría remota, respeto estricto de eliminaciones por ID exacto y limpieza de `deletedPlanAccounts`, alcanzando 286/286 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Implementada función `resolverVigenciaCuentaPlan()` dentro de `fusionarEstadoContable()` para distinguir lápidas de instancia por `id` único frente a lápidas heredadas por código reutilizable (`code`), purgando códigos obsoletos de `mergedState.deletedPlanAccounts` al recrear cuentas.
+  - Actualizado `assets/js/app.js`: Al eliminar cuentas con ID único se registra solo `target.id` en `deletedPlanAccounts` (sin envenenar `target.code`); al crear cuentas en `openPlanAccountModal` se registran `createdAt` y `updatedAt` (ISO), y se añade autogeneración de código correlativo de respaldo para cuentas principales con campo de código oculto.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v42`.
 
 - **2026-11-30 — Spec 057: Corrección de Retorno y Cierre Definitivo del Visor de Comprobantes PDF (SDD):**
   - Creada especificación formal `specs/057-fix-pdf-viewer-exit-return/spec.md` (formato EARS).

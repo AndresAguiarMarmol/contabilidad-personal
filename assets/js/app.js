@@ -211,6 +211,8 @@
       URL.revokeObjectURL(activePdfBlobUrl);
       activePdfBlobUrl = null;
     }
+    if (modal && modal.open) {
+      modal.close();
     if (modal) {
       if (modal.open) {
         modal.close();
@@ -1674,7 +1676,9 @@
         if (!confirmacion) return;
 
         state.planAccounts = state.planAccounts.filter(p => p.id !== planId && p.code !== target.code);
-        state.deletedPlanAccounts = Array.from(new Set([...(state.deletedPlanAccounts || []), target.code, target.id]));
+        // Spec 058 (RF-3): Registrar únicamente el ID único en lápidas para no envenenar el código reutilizable en futuras creaciones
+        const tombstoneEntry = target.id || target.code;
+        state.deletedPlanAccounts = Array.from(new Set([...(state.deletedPlanAccounts || []), ...(tombstoneEntry ? [tombstoneEntry] : [])]));
         if (Storage && Storage.savePlanAccounts) {
           Storage.savePlanAccounts(state.planAccounts);
         }
@@ -4814,7 +4818,7 @@
           <!-- Código Contable (Oculto en UI según Spec 055) -->
           <div class="space-y-1 hidden">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Código Contable *</label>
-            <input type="text" id="plan-input-code" value="${escapeHtml(initialCode)}" placeholder="Ej. 1.3.05 o 5.2.01.01" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="text" id="plan-input-code" value="${escapeHtml(initialCode)}" placeholder="Ej. 1.3.05 o 5.2.01.01" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <p id="plan-code-hint" class="text-[10px] text-slate-400">Jerarquía contable sugerida.</p>
           </div>
 
@@ -4898,7 +4902,22 @@
         if (pAcc) classNum = pAcc.classNumber;
       }
 
-      const codeVal = document.getElementById("plan-input-code")?.value.trim();
+      let codeVal = document.getElementById("plan-input-code")?.value.trim();
+      // Spec 058 (RF-5): Si el campo de código está oculto y vacío (cuenta principal nueva), generar código correlativo libre automáticamente
+      if (!codeVal) {
+        if (parentCodeVal && Calculations && Calculations.generarSiguienteCodigoSubcuenta) {
+          codeVal = Calculations.generarSiguienteCodigoSubcuenta(parentCodeVal, fullCatalog);
+        } else {
+          const sameClassCodes = fullCatalog
+            .filter(c => Number(c.classNumber) === classNum && c.code)
+            .map(c => String(c.code));
+          let nextGroup = 8;
+          while (sameClassCodes.some(c => c === `${classNum}.${nextGroup}.01` || c.startsWith(`${classNum}.${nextGroup}.`))) {
+            nextGroup++;
+          }
+          codeVal = `${classNum}.${nextGroup}.01`;
+        }
+      }
       const nameVal = document.getElementById("plan-input-name")?.value.trim();
       const groupVal = document.getElementById("plan-input-group")?.value.trim() || `Clase ${classNum}`;
       const natureVal = document.getElementById("plan-input-nature")?.value || ([1, 5].includes(classNum) ? "debit" : "credit");
@@ -4973,6 +4992,7 @@
           }
         }
       } else {
+        const nowIso = new Date().toISOString();
         state.planAccounts.push({
           id: `PLAN-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           code: codeVal,
@@ -4987,7 +5007,8 @@
           periodMovement: 0,
           isSystem: false,
           icon: parentCodeVal ? "corner-down-right" : (classNum === 1 ? "box" : classNum === 2 ? "credit-card" : classNum === 3 ? "shield" : classNum === 4 ? "plus-circle" : "tag"),
-          updatedAt: new Date().toISOString()
+          createdAt: nowIso,
+          updatedAt: nowIso
         });
       }
 
@@ -6691,6 +6712,10 @@
     const modal = document.getElementById("app-modal");
     document.getElementById("modal-close-btn")?.addEventListener("click", () => modal?.close());
 
+    // Visor Integrado de PDF (Spec 047)
+    document.getElementById("btn-close-pdf-modal")?.addEventListener("click", cerrarVisorPdfModal);
+    document.getElementById("btn-quick-back-pdf-bottom")?.addEventListener("click", cerrarVisorPdfModal);
+    document.getElementById("modal-pdf-viewer")?.addEventListener("cancel", () => {
     // Visor Integrado de PDF (Spec 047 y Spec 057)
     const btnClosePdfModal = document.getElementById("btn-close-pdf-modal");
     btnClosePdfModal?.addEventListener("click", cerrarVisorPdfModal);
