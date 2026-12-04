@@ -7,10 +7,12 @@
   const Storage = Conta.Storage;
   const Calculations = Conta.Calculations;
   const DbAdapter = Conta.DbAdapter;
+  const I18n = Conta.I18n;
 
   // Estado reactivo en memoria
   let state = {
     currentView: "dashboard",
+    language: "es",
     accounts: [],
     transactions: [],
     budgets: [],
@@ -51,14 +53,42 @@
     authMode: "login" // "login" | "register"
   };
 
-  // Formateador de moneda estándar con soporte multidivisa y criptomonedas (Spec 018 & Spec 036)
-  const formatMoney = (amount, currencyCode = "CLP") => {
-    const code = (currencyCode || "CLP").toUpperCase();
+  // Helpers universales de moneda base e idioma (Spec 062)
+  const getActiveBaseCurrencyCode = () => {
+    if (Calculations && typeof Calculations.obtenerMonedaBase === "function") {
+      return Calculations.obtenerMonedaBase(state.currencies).code;
+    }
+    const base = (state.currencies || []).find(c => c && c.isBase === true && c.code);
+    return base ? String(base.code).toUpperCase() : "CLP";
+  };
+
+  const getActiveLocale = () => (state.language === "en" ? "en-US" : "es-ES");
+
+  const t = (key, fallback = "") => {
+    if (I18n && typeof I18n.t === "function") {
+      return I18n.t(key, state.language || "es", fallback);
+    }
+    return fallback || key;
+  };
+
+  const getAccountDisplayName = (acc) => {
+    if (!acc) return "";
+    if (I18n && typeof I18n.traducirNombreCuenta === "function") {
+      return I18n.traducirNombreCuenta(acc, state.language || "es");
+    }
+    return acc.name || "";
+  };
+
+  // Formateador de moneda estándar con soporte multidivisa, moneda base dinámica y criptomonedas (Spec 018, Spec 036 & Spec 062)
+  const formatMoney = (amount, currencyCode = null) => {
+    const code = (currencyCode || getActiveBaseCurrencyCode()).toUpperCase();
     const curr = (state.currencies || []).find(c => (c.code || "").toUpperCase() === code);
     const esCrypto = code === "BTC" || code === "ETH" || code === "SAT" || (curr && curr.isCrypto);
+    const zeroDecimalCodes = new Set(["CLP", "COP", "PYG", "JPY", "KRW"]);
+    const locale = code === "CLP" ? "es-CL" : getActiveLocale();
 
     let maxDigits = 2;
-    if (code === "CLP") {
+    if (zeroDecimalCodes.has(code)) {
       maxDigits = 0;
     } else if (esCrypto) {
       maxDigits = 8;
@@ -72,7 +102,7 @@
       const symbol = curr ? curr.symbol : `${code} `;
       const decLen = (String(amount || 0).split(".")[1] || "").length;
       const minDigits = Math.min(maxDigits, Math.max(2, decLen));
-      const numStr = new Intl.NumberFormat("es-CL", {
+      const numStr = new Intl.NumberFormat(locale, {
         maximumFractionDigits: maxDigits,
         minimumFractionDigits: minDigits
       }).format(amount || 0);
@@ -80,14 +110,14 @@
     }
 
     try {
-      return new Intl.NumberFormat("es-CL", {
+      return new Intl.NumberFormat(locale, {
         style: "currency",
         currency: code,
         maximumFractionDigits: maxDigits
       }).format(amount || 0);
     } catch (e) {
       const symbol = curr ? curr.symbol : `${code} `;
-      const numStr = new Intl.NumberFormat("es-CL", {
+      const numStr = new Intl.NumberFormat(locale, {
         maximumFractionDigits: maxDigits,
         minimumFractionDigits: maxDigits > 0 ? 2 : 0
       }).format(amount || 0);
@@ -524,7 +554,7 @@
     },
     currencies: {
       title: "Monedas y Tasas de Cambio",
-      subtitle: "Administra las divisas y sus tipos de cambio de referencia respecto al Peso Chileno (CLP)"
+      subtitle: "Administra tu moneda base principal y los tipos de cambio de tus divisas"
     },
     suppliers: {
       title: "Directorio de Proveedores / Beneficiarios",
@@ -1488,7 +1518,7 @@
                 <i data-lucide="${acc.icon || (isSub ? 'corner-down-right' : 'file-text')}" class="w-3.5 h-3.5"></i>
               </div>
               <div class="min-w-0">
-                <span class="font-semibold text-slate-800 dark:text-slate-100 block truncate">${escapeHtml(acc.name)}</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-100 block truncate">${escapeHtml(getAccountDisplayName(acc))}</span>
                 <div class="flex items-center gap-1.5 mt-0.5">
                   ${isSub
           ? `<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Subcuenta</span>`
@@ -2268,6 +2298,7 @@
   // RENDERIZADO 5: CONFIGURACIÓN & BASE DE DATOS
   // ========================================================
   function renderSettings() {
+    populateBaseCurrencySelectors();
     const config = Storage ? Storage.getDbConfig() : null;
     const urlInput = document.getElementById("supabase-url");
     const keyInput = document.getElementById("supabase-key");
@@ -2582,6 +2613,81 @@
   // ========================================================
   // RENDERIZADO 5.1: TABLA DE MONEDAS Y TASAS (SPEC 018)
   // ========================================================
+  function populateBaseCurrencySelectors() {
+    const activeBase = getActiveBaseCurrencyCode();
+    const globalCatalog = (Calculations && Array.isArray(Calculations.CURRENCIES_CATALOG_GLOBAL))
+      ? Calculations.CURRENCIES_CATALOG_GLOBAL
+      : [];
+    const mergedMap = new Map();
+    globalCatalog.forEach(c => mergedMap.set(c.code.toUpperCase(), { code: c.code.toUpperCase(), name: c.name, symbol: c.symbol }));
+    (state.currencies || []).forEach(c => {
+      if (c && c.code) {
+        const up = String(c.code).toUpperCase();
+        if (!mergedMap.has(up)) {
+          mergedMap.set(up, { code: up, name: c.name || up, symbol: c.symbol || up });
+        }
+      }
+    });
+
+    const optionsHtml = Array.from(mergedMap.values()).map(c =>
+      `<option value="${escapeHtml(c.code)}" ${c.code === activeBase ? "selected" : ""}>${escapeHtml(c.code)} — ${escapeHtml(c.name)} (${escapeHtml(c.symbol)})</option>`
+    ).join("");
+
+    ["settings-base-currency", "currencies-base-select"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.innerHTML = optionsHtml;
+        el.value = activeBase;
+      }
+    });
+
+    const langSelect = document.getElementById("settings-language-select");
+    if (langSelect) {
+      langSelect.value = state.language || "es";
+    }
+  }
+
+  function cambiarMonedaBaseUsuario(nuevoCodigo) {
+    const code = String(nuevoCodigo || "").trim().toUpperCase();
+    if (!code) return;
+    if (Calculations && typeof Calculations.establecerMonedaBase === "function") {
+      state.currencies = Calculations.establecerMonedaBase(state.currencies, code);
+      if (Storage && Storage.saveCurrencies) {
+        Storage.saveCurrencies(state.currencies);
+      }
+      populateBaseCurrencySelectors();
+      renderActiveView();
+      showToast(
+        state.language === "en"
+          ? `Base currency updated to ${code}. Exchange rates recalculated.`
+          : `Moneda base cambiada a ${code}. Tasas de cambio recalculadas.`,
+        "success"
+      );
+      if (typeof triggerAutoSync === "function") {
+        triggerAutoSync({ notify: false });
+      }
+    }
+  }
+
+  function cambiarIdiomaUsuario(nuevoIdioma) {
+    const lang = (I18n && typeof I18n.normalizarIdioma === "function")
+      ? I18n.normalizarIdioma(nuevoIdioma)
+      : (nuevoIdioma === "en" ? "en" : "es");
+    state.language = lang;
+    if (Storage && Storage.saveLanguage) {
+      Storage.saveLanguage(lang);
+    }
+    if (I18n && typeof I18n.aplicarIdiomaDOM === "function") {
+      I18n.aplicarIdiomaDOM(lang);
+    }
+    populateBaseCurrencySelectors();
+    renderActiveView();
+    showToast(
+      lang === "en" ? "Language switched to English." : "Idioma cambiado a Español Neutro.",
+      "info"
+    );
+  }
+
   function renderCurrenciesTable() {
     const tbody = document.getElementById("settings-currencies-table-body");
     if (!tbody) return;
@@ -2590,19 +2696,41 @@
       state.currencies = Storage ? Storage.getCurrencies() : (Calculations?.CURRENCIES_BASE || []);
     }
 
+    const baseCurr = (Calculations && typeof Calculations.obtenerMonedaBase === "function")
+      ? Calculations.obtenerMonedaBase(state.currencies)
+      : { code: "CLP", name: "Peso Chileno", symbol: "$" };
+    const baseCode = baseCurr.code;
+
+    populateBaseCurrencySelectors();
+
+    const badgeEl = document.getElementById("currencies-base-badge");
+    if (badgeEl) badgeEl.textContent = `Base: ${baseCode} (${baseCurr.symbol || ""}1.00)`;
+    const subEl = document.getElementById("currencies-base-subtitle");
+    if (subEl) {
+      subEl.textContent = state.language === "en"
+        ? `Exchange rates relative to ${baseCurr.name} (${baseCode}) for consolidated net worth`
+        : `Tipos de cambio respecto a ${baseCurr.name} (${baseCode}) para cálculo consolidado de patrimonio`;
+    }
+    const thRateEl = document.getElementById("currencies-th-rate");
+    if (thRateEl) {
+      thRateEl.textContent = state.language === "en"
+        ? `Rate to ${baseCode}`
+        : `Tasa respecto a ${baseCode}`;
+    }
+
     tbody.innerHTML = state.currencies.map(c => {
-      const isBase = c.code === "CLP";
+      const isBase = String(c.code || "").toUpperCase() === baseCode;
       const rateDisplay = isBase
         ? "1.0000 (Base)"
-        : `1 ${c.code} = ${Number(c.rateToCLP).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} CLP`;
+        : `1 ${c.code} = ${Number(c.rateToCLP).toLocaleString(getActiveLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${baseCode}`;
       const typeBadge = isBase
-        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">Moneda Base</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300">Divisa Extranjera</span>`;
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">${state.language === "en" ? "Base Currency" : "Moneda Base"}</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300">${state.language === "en" ? "Foreign Currency" : "Divisa Extranjera"}</span>`;
 
       const accountsUsing = (state.accounts || []).filter(a => a.currency === c.code);
       const isDeletable = !isBase && accountsUsing.length === 0;
       const deleteDisabledTitle = isBase
-        ? "La moneda base CLP no se puede eliminar"
+        ? `La moneda base ${baseCode} no se puede eliminar`
         : (accountsUsing.length > 0 ? `En uso por ${accountsUsing.length} cuenta(s)` : "Eliminar divisa");
 
       return `
@@ -2645,7 +2773,7 @@
   }
 
   // ========================================================
-  // PLANILLA INTERACTIVA: NUEVA / EDITAR MONEDA (SPEC 018)
+  // PLANILLA INTERACTIVA: NUEVA / EDITAR MONEDA (SPEC 018 & SPEC 062)
   // ========================================================
   function openCurrencyModal(currencyCode = null) {
     const modal = document.getElementById("app-modal");
@@ -2653,9 +2781,10 @@
     const modalBody = document.getElementById("modal-body");
     if (!modal || !modalTitle || !modalBody) return;
 
+    const baseCode = getActiveBaseCurrencyCode();
     const isEdit = Boolean(currencyCode);
     const existing = isEdit ? state.currencies.find(c => c.code === currencyCode) : null;
-    const isBase = existing && existing.code === "CLP";
+    const isBase = existing && String(existing.code || "").toUpperCase() === baseCode;
 
     modalTitle.textContent = isEdit ? `Editar Moneda: ${existing.code}` : "Agregar Nueva Moneda";
 
@@ -2665,14 +2794,14 @@
           <!-- Código ISO -->
           <div class="space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Código ISO (3-5 letras) *</label>
-            <input type="text" id="curr-input-code" maxlength="5" value="${escapeHtml(existing ? existing.code : '')}" ${isEdit ? 'disabled' : 'required'} placeholder="Ej. USD, EUR, GBP, BRL..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white uppercase font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 ${isEdit ? 'opacity-60 cursor-not-allowed' : ''}">
+            <input type="text" id="curr-input-code" maxlength="5" value="${escapeHtml(existing ? existing.code : '')}" ${isEdit ? 'disabled' : 'required'} placeholder="Ej. USD, EUR, MXN, COP, GBP, BRL..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white uppercase font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 ${isEdit ? 'opacity-60 cursor-not-allowed' : ''}">
             <p class="text-[10px] text-slate-400">Código identificador de la divisa (ej. USD para Dólar estadounidense).</p>
           </div>
 
           <!-- Nombre de la moneda -->
           <div class="space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Nombre de la Moneda *</label>
-            <input type="text" id="curr-input-name" value="${escapeHtml(existing ? existing.name : '')}" required placeholder="Ej. Dólar Estadounidense, Libra Esterlina..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="text" id="curr-input-name" value="${escapeHtml(existing ? existing.name : '')}" required placeholder="Ej. Dólar Estadounidense, Peso Mexicano, Euro..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2682,14 +2811,14 @@
               <input type="text" id="curr-input-symbol" value="${escapeHtml(existing ? existing.symbol : '$')}" required placeholder="Ej. $, €, £, R$..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </div>
 
-            <!-- Tasa referente respecto a CLP -->
+            <!-- Tasa referente respecto a Moneda Base -->
             <div class="space-y-1">
-              <label class="font-semibold text-slate-700 dark:text-slate-300">Tasa (1 unidad en CLP) *</label>
-              <input type="number" id="curr-input-rate" step="any" min="0.00000001" value="${existing ? existing.rateToCLP : '1'}" ${isBase ? 'disabled' : 'required'} placeholder="Ej. 950" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${isBase ? 'opacity-60 cursor-not-allowed' : ''}">
+              <label class="font-semibold text-slate-700 dark:text-slate-300">Tasa (1 unidad en ${escapeHtml(baseCode)}) *</label>
+              <input type="number" id="curr-input-rate" step="any" min="0.00000001" value="${existing ? existing.rateToCLP : '1'}" ${isBase ? 'disabled' : 'required'} placeholder="Ej. 1.08" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 ${isBase ? 'opacity-60 cursor-not-allowed' : ''}">
             </div>
           </div>
 
-          ${isBase ? '<p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">ℹ️ CLP es la moneda base del sistema y su tasa referente está fijada en 1.0.</p>' : '<p class="text-[10px] text-slate-400">Indica cuánto equivale 1 unidad de esta divisa en Pesos Chilenos (ej. 1 USD = 950 CLP).</p>'}
+          ${isBase ? `<p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">ℹ️ ${escapeHtml(baseCode)} es tu moneda base activa y su tasa está fijada en 1.0.</p>` : `<p class="text-[10px] text-slate-400">Indica cuánto equivale 1 unidad de esta divisa en tu moneda base (${escapeHtml(baseCode)}).</p>`}
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -2722,7 +2851,7 @@
         name: nameVal,
         symbol: symbolVal,
         rateToCLP: rateVal,
-        isBase: isBase || codeVal === "CLP",
+        isBase: isBase || codeVal === baseCode,
         updatedAt: new Date().toISOString()
       };
 
@@ -5637,7 +5766,7 @@
             <span class="text-slate-700 dark:text-slate-300 truncate">${escapeHtml(nombre)}</span>
           </div>
           <div class="text-right flex-shrink-0 tabular-nums">
-            <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(monto, "CLP")}</span>
+            <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(monto)}</span>
             ${extraDivisa}
           </div>
         </div>
@@ -5694,7 +5823,7 @@
             <div class="text-left sm:text-right text-xs space-y-0.5">
               <div class="font-bold text-slate-900 dark:text-white">Al ${formatDate(endDate)}</div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400">Período: ${escapeHtml(labelPeriodo)}</div>
-              <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Moneda Base: Pesos Chilenos (CLP)</div>
+              <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Moneda Base: ${escapeHtml(getActiveBaseCurrencyCode())}</div>
             </div>
           </div>
           <div class="text-[10px] text-slate-400 italic pt-1">
@@ -5726,7 +5855,7 @@
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span>Subtotal Activo Circulante</span>
-                  <span class="tabular-nums">${formatMoney(data.activos.circulante.total, "CLP")}</span>
+                  <span class="tabular-nums">${formatMoney(data.activos.circulante.total)}</span>
                 </div>
               </div>
 
@@ -5741,7 +5870,7 @@
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span>Subtotal Activo No Circulante</span>
-                  <span class="tabular-nums">${formatMoney(data.activos.fijo.total, "CLP")}</span>
+                  <span class="tabular-nums">${formatMoney(data.activos.fijo.total)}</span>
                 </div>
               </div>
 
@@ -5751,7 +5880,7 @@
             <div class="p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-sm">
               <span class="font-black text-emerald-900 dark:text-emerald-100 uppercase tracking-wide">Total Activos</span>
               <span class="text-base font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums border-b-4 border-double border-emerald-600 dark:border-emerald-400 pb-0.5">
-                ${formatMoney(data.activos.total, "CLP")}
+                ${formatMoney(data.activos.total)}
               </span>
             </div>
           </div>
@@ -5779,7 +5908,7 @@
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span>Subtotal Pasivo Circulante</span>
-                  <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.circulante.total, "CLP")}</span>
+                  <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.circulante.total)}</span>
                 </div>
               </div>
 
@@ -5794,13 +5923,13 @@
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span>Subtotal Pasivo Largo Plazo</span>
-                  <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.largoPlazo.total, "CLP")}</span>
+                  <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.largoPlazo.total)}</span>
                 </div>
               </div>
 
               <div class="flex items-center justify-between pt-2 border-t border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
                 <span>Total Pasivos</span>
-                <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.total, "CLP")}</span>
+                <span class="tabular-nums text-rose-600 dark:text-rose-400">${formatMoney(data.pasivos.total)}</span>
               </div>
 
               <!-- Patrimonio Neto -->
@@ -5820,14 +5949,14 @@
                         <span class="text-slate-700 dark:text-slate-300 truncate">Resultado del Ejercicio (Período)</span>
                       </div>
                       <span class="font-semibold tabular-nums ${data.patrimonio.resultadoEjercicio >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}">
-                        ${formatMoney(data.patrimonio.resultadoEjercicio, "CLP")}
+                        ${formatMoney(data.patrimonio.resultadoEjercicio)}
                       </span>
                     </div>
                   ` : ""}
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
                   <span>Total Patrimonio Neto</span>
-                  <span class="tabular-nums text-blue-600 dark:text-blue-400">${formatMoney(data.patrimonio.total, "CLP")}</span>
+                  <span class="tabular-nums text-blue-600 dark:text-blue-400">${formatMoney(data.patrimonio.total)}</span>
                 </div>
               </div>
 
@@ -5837,7 +5966,7 @@
             <div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-sm">
               <span class="font-black text-slate-900 dark:text-white uppercase tracking-wide">Total Pasivo + Patrimonio</span>
               <span class="text-base font-extrabold text-slate-900 dark:text-white tabular-nums border-b-4 border-double border-slate-700 dark:border-slate-300 pb-0.5">
-                ${formatMoney(data.cuadratura.totalPasivoMasPatrimonio, "CLP")}
+                ${formatMoney(data.cuadratura.totalPasivoMasPatrimonio)}
               </span>
             </div>
 
@@ -5852,7 +5981,7 @@
             <span>
               ${data.cuadratura.estaCuadrado
         ? "<strong>Certificación Contable:</strong> Balance General en estricta cuadratura contable (Activos = Pasivos + Patrimonio). Descuadre: $0."
-        : `<strong>Alerta Contable:</strong> Descuadre contable detectado de ${formatMoney(data.cuadratura.diferencia, "CLP")}.`}
+        : `<strong>Alerta Contable:</strong> Descuadre contable detectado de ${formatMoney(data.cuadratura.diferencia)}.`}
             </span>
           </div>
           <span class="font-mono text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${data.cuadratura.estaCuadrado ? "bg-emerald-100 dark:bg-emerald-900/60" : "bg-rose-100 dark:bg-rose-900/60"}">
@@ -5901,7 +6030,7 @@
           <span class="text-slate-700 dark:text-slate-300 truncate">${escapeHtml(nombre)}</span>
         </div>
         <span class="font-semibold tabular-nums flex-shrink-0 ${esIngreso ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-white"}">
-          ${formatMoney(monto, "CLP")}
+          ${formatMoney(monto)}
         </span>
       </div>
     `;
@@ -5937,7 +6066,7 @@
             <div class="text-left sm:text-right text-xs space-y-0.5">
               <div class="font-bold text-slate-900 dark:text-white">Período: ${escapeHtml(labelPeriodo)}</div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400">Del ${formatDate(startDate)} al ${formatDate(endDate)}</div>
-              <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">Moneda Base: Pesos Chilenos (CLP)</div>
+              <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">Moneda Base: ${escapeHtml(getActiveBaseCurrencyCode())}</div>
             </div>
           </div>
           <div class="text-[10px] text-slate-400 italic pt-1">
@@ -5964,7 +6093,7 @@
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                 <span>Subtotal Ingresos Operacionales</span>
-                <span class="tabular-nums text-emerald-600 dark:text-emerald-400">${formatMoney(data.ingresos.operacionalesTotal, "CLP")}</span>
+                <span class="tabular-nums text-emerald-600 dark:text-emerald-400">${formatMoney(data.ingresos.operacionalesTotal)}</span>
               </div>
             </div>
 
@@ -5976,14 +6105,14 @@
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                 <span>Subtotal Ingresos No Operacionales</span>
-                <span class="tabular-nums text-emerald-600 dark:text-emerald-400">${formatMoney(data.ingresos.noOperacionalesTotal, "CLP")}</span>
+                <span class="tabular-nums text-emerald-600 dark:text-emerald-400">${formatMoney(data.ingresos.noOperacionalesTotal)}</span>
               </div>
             </div>
 
             <!-- Total Ingresos -->
             <div class="flex items-center justify-between pt-3 border-t-2 border-slate-300 dark:border-slate-700 text-sm font-extrabold text-emerald-800 dark:text-emerald-300">
               <span>TOTAL INGRESOS</span>
-              <span class="tabular-nums text-base">${formatMoney(data.ingresos.total, "CLP")}</span>
+              <span class="tabular-nums text-base">${formatMoney(data.ingresos.total)}</span>
             </div>
           </div>
 
@@ -6004,7 +6133,7 @@
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                 <span>Subtotal Gastos Operacionales</span>
-                <span class="tabular-nums text-slate-800 dark:text-slate-200">${formatMoney(data.gastos.operacionalesTotal, "CLP")}</span>
+                <span class="tabular-nums text-slate-800 dark:text-slate-200">${formatMoney(data.gastos.operacionalesTotal)}</span>
               </div>
             </div>
 
@@ -6016,14 +6145,14 @@
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200">
                 <span>Subtotal Gastos Financieros</span>
-                <span class="tabular-nums text-slate-800 dark:text-slate-200">${formatMoney(data.gastos.financierosTotal, "CLP")}</span>
+                <span class="tabular-nums text-slate-800 dark:text-slate-200">${formatMoney(data.gastos.financierosTotal)}</span>
               </div>
             </div>
 
             <!-- Total Gastos -->
             <div class="flex items-center justify-between pt-3 border-t-2 border-slate-300 dark:border-slate-700 text-sm font-extrabold text-rose-800 dark:text-rose-300">
               <span>TOTAL GASTOS</span>
-              <span class="tabular-nums text-base">${formatMoney(data.gastos.total, "CLP")}</span>
+              <span class="tabular-nums text-base">${formatMoney(data.gastos.total)}</span>
             </div>
           </div>
 
@@ -6034,7 +6163,7 @@
                 ${data.esSuperavit ? "Superávit Neto del Período (Utilidad)" : "Déficit Neto del Período (Pérdida)"}
               </span>
               <h2 class="text-2xl font-black ${data.esSuperavit ? "text-emerald-900 dark:text-white" : "text-rose-900 dark:text-white"} tabular-nums">
-                ${formatMoney(data.resultadoNeto, "CLP")}
+                ${formatMoney(data.resultadoNeto)}
               </h2>
               <p class="text-xs ${data.esSuperavit ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}">
                 ${data.esSuperavit
@@ -6733,6 +6862,19 @@
           showToast(result.message, "error");
         }
       }
+    });
+
+    // LISTENERS DE PREFERENCIAS REGIONALES: MONEDA BASE E IDIOMA (SPEC 062)
+    document.getElementById("settings-base-currency")?.addEventListener("change", (e) => {
+      cambiarMonedaBaseUsuario(e.target.value);
+    });
+
+    document.getElementById("currencies-base-select")?.addEventListener("change", (e) => {
+      cambiarMonedaBaseUsuario(e.target.value);
+    });
+
+    document.getElementById("settings-language-select")?.addEventListener("change", (e) => {
+      cambiarIdiomaUsuario(e.target.value);
     });
 
     // LISTENERS DE FIREBASE CLOUD FIRESTORE (SPEC 014)
@@ -7654,6 +7796,10 @@
   function startApp() {
     try {
       initTheme();
+      state.language = (Storage && Storage.getLanguage) ? Storage.getLanguage() : "es";
+      if (I18n && typeof I18n.aplicarIdiomaDOM === "function") {
+        I18n.aplicarIdiomaDOM(state.language);
+      }
       initNavigation();
       if (Storage && Storage.getAuthSession) {
         const session = Storage.getAuthSession();
@@ -7662,6 +7808,7 @@
         }
       }
       loadStateFromStorage();
+      populateBaseCurrencySelectors();
       initFiltersAndEvents();
       initAuthGateEvents();
       initLicenseEventListeners();

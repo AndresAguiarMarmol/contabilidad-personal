@@ -1,10 +1,11 @@
 // sw.js — Service Worker con estrategia Network-First para soporte offline PWA
-const CACHE_NAME = "contapersonal-v46";
+const CACHE_NAME = "contapersonal-v47";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./assets/css/styles.css",
   "./assets/js/app.js",
+  "./assets/js/i18n.js",
   "./assets/js/mockData.js",
   "./assets/js/storage.js",
   "./assets/js/license.js",

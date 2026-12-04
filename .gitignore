@@ -1,0 +1,9 @@
+# Respaldos locales de base de datos (datos financieros privados - NO subir a GitHub público)
+backups/
+*.backup.json
+
+# Logs y archivos temporales del sistema
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

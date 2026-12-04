@@ -271,7 +271,7 @@
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300">
           <div class="flex items-center gap-3">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-            <span>Dashboard</span>
+            <span data-i18n="nav.dashboard">Dashboard</span>
           </div>
         </button>
 
@@ -279,7 +279,7 @@
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
           <div class="flex items-center gap-3">
             <i data-lucide="landmark" class="w-4 h-4"></i>
-            <span>Cuentas & Billeteras</span>
+            <span data-i18n="nav.accounts">Cuentas & Billeteras</span>
           </div>
         </button>
 
@@ -287,7 +287,7 @@
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
           <div class="flex items-center gap-3">
             <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
-            <span>Movimientos</span>
+            <span data-i18n="nav.transactions">Movimientos</span>
           </div>
         </button>
 
@@ -295,7 +295,7 @@
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
           <div class="flex items-center gap-3">
             <i data-lucide="pie-chart" class="w-4 h-4"></i>
-            <span>Presupuestos & Metas</span>
+            <span data-i18n="nav.budgets">Presupuestos & Metas</span>
           </div>
           <span id="sidebar-budget-alert-badge"
             class="hidden px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">0</span>
@@ -305,10 +305,10 @@
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
           <div class="flex items-center gap-3">
             <i data-lucide="file-bar-chart" class="w-4 h-4"></i>
-            <span>Reportes</span>
+            <span data-i18n="nav.reports">Reportes</span>
           </div>
           <span
-            class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">Chile</span>
+            class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">IFRS</span>
         </button>
 
         <button data-nav-view="settings"
@@ -885,6 +885,50 @@
         <!-- ==================================================== -->
         <section id="view-settings" class="hidden space-y-6">
 
+          <!-- Preferencias Regionales: Moneda Base Principal e Idioma (Spec 062) -->
+          <div id="settings-regional-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div
+                class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i data-lucide="globe" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white" data-i18n="settings.regional.title">Preferencias Regionales (Moneda Base e Idioma)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="settings.regional.subtitle">Personaliza tu moneda principal de consolidación y el idioma de la aplicación</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div class="space-y-1.5">
+                <label for="settings-base-currency" class="font-semibold text-slate-700 dark:text-slate-300 block" data-i18n="settings.regional.baseCurrencyLabel">
+                  Moneda Base Principal
+                </label>
+                <select id="settings-base-currency"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <!-- Dinámico -->
+                </select>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="settings.regional.baseCurrencyHint">
+                  Todas las métricas, reportes y el patrimonio neto se consolidan en esta moneda.
+                </p>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="settings-language-select" class="font-semibold text-slate-700 dark:text-slate-300 block" data-i18n="settings.regional.languageLabel">
+                  Idioma de la Aplicación
+                </label>
+                <select id="settings-language-select"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="es">Español (Neutro Internacional)</option>
+                  <option value="en">English (International)</option>
+                </select>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="settings.regional.languageHint">
+                  Alterna entre Español Neutro Internacional e Inglés al instante.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- Licencia y Activación Personal (Spec 053) -->
           <div id="settings-license-section"
             class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
@@ -1026,7 +1070,7 @@
             </div>
             <div
               class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
-              <p>Estructura contable clasificada según normativa chilena (IFRS Pymes) con creación de subcuentas
+              <p>Estructura contable clasificada bajo estándar internacional (IFRS / NIIF) con creación de subcuentas
                 personalizadas.</p>
               <button type="button" data-nav-view="chart-of-accounts"
                 class="inline-flex items-center gap-1.5 font-semibold text-teal-600 dark:text-teal-400 hover:underline">
@@ -1056,7 +1100,7 @@
                     </span>
                   </div>
                   <p class="text-xs text-slate-500 dark:text-slate-400">Administra las divisas y sus tipos de cambio de
-                    referencia respecto al Peso Chileno (CLP)</p>
+                    referencia respecto a tu moneda base activa</p>
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -1212,22 +1256,28 @@
                 <span>Volver a Configuración</span>
               </button>
               <div>
-                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                   <span>Monedas Soportadas y Tasas de Cambio</span>
-                  <span
+                  <span id="currencies-base-badge"
                     class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-                    Base: CLP ($1.00)
+                    Base: CLP (1.00)
                   </span>
                 </h2>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Tipos de cambio respecto al Peso Chileno (CLP)
-                  para cálculo consolidado de patrimonio</p>
+                <p id="currencies-base-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Tipos de cambio respecto a tu moneda base activa para el cálculo consolidado de patrimonio</p>
               </div>
             </div>
-            <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <label for="currencies-base-select" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">Moneda Base:</label>
+                <select id="currencies-base-select"
+                  class="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <!-- Dinámico -->
+                </select>
+              </div>
               <button type="button" id="btn-settings-new-currency"
                 class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
                 <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>Nueva Moneda</span>
+                <span data-i18n="btn.newCurrency">Nueva Moneda</span>
               </button>
             </div>
           </div>
@@ -1243,7 +1293,7 @@
                     <th class="py-3 px-4 w-28">Código</th>
                     <th class="py-3 px-4">Moneda</th>
                     <th class="py-3 px-4 w-24">Símbolo</th>
-                    <th class="py-3 px-4 text-right w-48">Tasa respecto a CLP</th>
+                    <th id="currencies-th-rate" class="py-3 px-4 text-right w-48">Tasa respecto a Moneda Base</th>
                     <th class="py-3 px-4 text-center w-36">Tipo</th>
                     <th class="py-3 px-4 text-right w-28">Acciones</th>
                   </tr>
@@ -1826,6 +1876,7 @@
 
   <!-- SCRIPTS EN ORDEN SECUENCIAL UNIVERSAL (COMPATIBLE CON file:/// Y HTTP) -->
   <script src="assets/js/financeCalculations.js"></script>
+  <script src="assets/js/i18n.js"></script>
   <script src="assets/js/mockData.js"></script>
   <script src="assets/js/storage.js"></script>
   <script src="assets/js/license.js"></script>

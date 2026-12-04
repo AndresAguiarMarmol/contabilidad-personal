@@ -25,7 +25,26 @@
   };
 
   /**
-   * Catálogo base de monedas con tasas cambiarias referenciales respecto a CLP (Spec 018 / RF-1)
+   * Catálogo global de divisas internacionales soportadas (Spec 062)
+   * Tasas referenciales expresadas respecto a 1 USD para facilitar el rebasing inicial.
+   */
+  const CURRENCIES_CATALOG_GLOBAL = [
+    { code: "USD", name: "Dólar Estadounidense", symbol: "US$", refPerUsd: 1.0, decimals: 2 },
+    { code: "EUR", name: "Euro", symbol: "€", refPerUsd: 0.92, decimals: 2 },
+    { code: "CLP", name: "Peso Chileno", symbol: "$", refPerUsd: 950.0, decimals: 0 },
+    { code: "MXN", name: "Peso Mexicano", symbol: "MX$", refPerUsd: 17.5, decimals: 2 },
+    { code: "COP", name: "Peso Colombiano", symbol: "COL$", refPerUsd: 4000.0, decimals: 0 },
+    { code: "ARS", name: "Peso Argentino", symbol: "AR$", refPerUsd: 1000.0, decimals: 2 },
+    { code: "PEN", name: "Sol Peruano", symbol: "S/", refPerUsd: 3.75, decimals: 2 },
+    { code: "BRL", name: "Real Brasileño", symbol: "R$", refPerUsd: 5.1, decimals: 2 },
+    { code: "GBP", name: "Libra Esterlina", symbol: "£", refPerUsd: 0.79, decimals: 2 },
+    { code: "UYU", name: "Peso Uruguayo", symbol: "$U", refPerUsd: 39.5, decimals: 2 },
+    { code: "CAD", name: "Dólar Canadiense", symbol: "CA$", refPerUsd: 1.37, decimals: 2 },
+    { code: "CHF", name: "Franco Suizo", symbol: "CHF", refPerUsd: 0.88, decimals: 2 }
+  ];
+
+  /**
+   * Catálogo base de monedas con tasas cambiarias referenciales respecto a la moneda base (Spec 018 / Spec 062)
    */
   const CURRENCIES_BASE = [
     { code: "CLP", name: "Peso Chileno", symbol: "$", rateToCLP: 1.0, isBase: true },
@@ -35,26 +54,136 @@
   ];
 
   /**
-   * Calcula el patrimonio neto consolidado valorizado en moneda base CLP (Spec 018 / RF-6)
+   * Obtiene la moneda base activa dentro de un catálogo de monedas (Spec 062)
+   * @param {Array} currenciesList
+   * @returns {{ code: string, name: string, symbol: string, rateToCLP: number, isBase: boolean }}
+   */
+  function obtenerMonedaBase(currenciesList = []) {
+    const list = Array.isArray(currenciesList) && currenciesList.length > 0
+      ? currenciesList
+      : CURRENCIES_BASE;
+    const explicitBase = list.find(c => c && c.isBase === true && c.code);
+    if (explicitBase) {
+      return {
+        ...explicitBase,
+        code: String(explicitBase.code).toUpperCase(),
+        rateToCLP: 1.0,
+        isBase: true
+      };
+    }
+    const clpFallback = list.find(c => c && String(c.code || "").toUpperCase() === "CLP");
+    if (clpFallback) {
+      return { ...clpFallback, code: "CLP", rateToCLP: 1.0, isBase: true };
+    }
+    const first = list[0] || CURRENCIES_BASE[0];
+    return {
+      ...first,
+      code: String(first.code || "CLP").toUpperCase(),
+      rateToCLP: 1.0,
+      isBase: true
+    };
+  }
+
+  /**
+   * Cambia la moneda base del usuario recalculando proporcionalmente todas las tasas de cambio (Spec 062)
+   * Si la moneda solicitada pertenece a CURRENCIES_CATALOG_GLOBAL y no estaba aún en la lista, la añade automáticamente.
+   * @param {Array} currenciesList Lista actual de monedas
+   * @param {string} nuevoCodigoBase Código ISO de la nueva moneda base (ej. "USD", "EUR", "MXN")
+   * @returns {Array} Nueva lista inmutable de monedas rebasada con updatedAt actualizado
+   */
+  function establecerMonedaBase(currenciesList = [], nuevoCodigoBase = "USD") {
+    const targetCode = String(nuevoCodigoBase || "CLP").trim().toUpperCase();
+    const baseList = (Array.isArray(currenciesList) && currenciesList.length > 0
+      ? currenciesList
+      : CURRENCIES_BASE).map(c => ({ ...c, code: String(c.code || "").trim().toUpperCase() }));
+
+    const currentBase = obtenerMonedaBase(baseList);
+    const nowIso = new Date().toISOString();
+
+    // Si ya es la moneda base actual, asegurar consistencia de flags y tasa 1.0
+    const existingTarget = baseList.find(c => c.code === targetCode);
+    if (existingTarget && currentBase.code === targetCode) {
+      return baseList.map(c => ({
+        ...c,
+        isBase: c.code === targetCode,
+        rateToCLP: c.code === targetCode ? 1.0 : Number(c.rateToCLP || 1.0),
+        updatedAt: nowIso
+      }));
+    }
+
+    // Determinar tasa pivote (cuántas unidades de la base anterior vale 1 unidad de targetCode)
+    let pivotRate = existingTarget ? Number(existingTarget.rateToCLP || 0) : 0;
+    const globalTarget = CURRENCIES_CATALOG_GLOBAL.find(g => g.code === targetCode);
+
+    if (pivotRate <= 0) {
+      // Estimar pivote mediante USD en el catálogo global si existe
+      const globalCurrentBase = CURRENCIES_CATALOG_GLOBAL.find(g => g.code === currentBase.code);
+      if (globalTarget && globalCurrentBase && globalTarget.refPerUsd > 0) {
+        // 1 unidad de target = (globalCurrentBase.refPerUsd / globalTarget.refPerUsd) unidades de currentBase
+        pivotRate = globalCurrentBase.refPerUsd / globalTarget.refPerUsd;
+      } else {
+        pivotRate = 1.0;
+      }
+    }
+
+    const updatedList = baseList.map(c => {
+      if (c.code === targetCode) {
+        return {
+          ...c,
+          rateToCLP: 1.0,
+          isBase: true,
+          updatedAt: nowIso
+        };
+      }
+      const oldRate = c.code === currentBase.code ? 1.0 : (Number(c.rateToCLP) || 1.0);
+      const newRate = Number((oldRate / pivotRate).toFixed(6));
+      return {
+        ...c,
+        rateToCLP: newRate > 0 ? newRate : 1.0,
+        isBase: false,
+        updatedAt: nowIso
+      };
+    });
+
+    if (!existingTarget) {
+      updatedList.unshift({
+        code: targetCode,
+        name: globalTarget ? globalTarget.name : targetCode,
+        symbol: globalTarget ? globalTarget.symbol : targetCode,
+        rateToCLP: 1.0,
+        isBase: true,
+        updatedAt: nowIso
+      });
+    }
+
+    return updatedList;
+  }
+
+  /**
+   * Calcula el patrimonio neto consolidado valorizado en la moneda base activa (Spec 018 & Spec 062)
    * @param {Array} accounts 
    * @param {Array} currenciesList 
-   * @returns {{ assets: number, liabilities: number, netWorth: number }}
+   * @returns {{ assets: number, liabilities: number, netWorth: number, baseCurrency: string }}
    */
   function calcularPatrimonioNeto(accounts, currenciesList = []) {
     let assets = 0;
     let liabilities = 0;
 
-    if (!Array.isArray(accounts)) {
-      return { assets: 0, liabilities: 0, netWorth: 0 };
-    }
-
     const currList = Array.isArray(currenciesList) && currenciesList.length > 0
       ? currenciesList
       : CURRENCIES_BASE;
 
+    const baseCurr = obtenerMonedaBase(currList);
+    const baseCode = baseCurr.code;
+
+    if (!Array.isArray(accounts)) {
+      return { assets: 0, liabilities: 0, netWorth: 0, baseCurrency: baseCode };
+    }
+
     const getRate = (currCode) => {
-      if (!currCode || currCode.toUpperCase() === "CLP") return 1.0;
-      const found = currList.find(c => (c.code || "").toUpperCase() === currCode.toUpperCase());
+      const upper = (currCode || baseCode).toUpperCase();
+      if (upper === baseCode) return 1.0;
+      const found = currList.find(c => (c.code || "").toUpperCase() === upper);
       return found ? Number(found.rateToCLP || 1.0) : 1.0;
     };
 
@@ -62,19 +191,20 @@
       if (acc.isExcludedFromTotal) return;
       const bal = Number(acc.currentBalance) || 0;
       const rate = getRate(acc.currency);
-      const balInCLP = bal * rate;
+      const balInBase = bal * rate;
 
-      if (acc.type === "credit_card" || balInCLP < 0) {
-        liabilities += Math.abs(balInCLP);
+      if (acc.type === "credit_card" || balInBase < 0) {
+        liabilities += Math.abs(balInBase);
       } else {
-        assets += balInCLP;
+        assets += balInBase;
       }
     });
 
     return {
       assets,
       liabilities,
-      netWorth: assets - liabilities
+      netWorth: assets - liabilities,
+      baseCurrency: baseCode
     };
   }
 
@@ -849,25 +979,30 @@
 
     const rateNum = Number(rateToCLP);
     if (isNaN(rateNum) || rateNum <= 0) {
-      return { valida: false, error: "La tasa de cambio respecto a CLP debe ser un número mayor a cero." };
+      return { valida: false, error: "La tasa de cambio respecto a la moneda base debe ser un número mayor a cero." };
     }
 
     return { valida: true };
   }
 
   /**
-   * Calcula la conversión cambiaria entre dos monedas arbitrarias respecto a la moneda base CLP (Spec 018 / RF-3)
+   * Calcula la conversión cambiaria entre dos monedas arbitrarias respecto a la moneda base activa (Spec 018 & Spec 062)
    * @param {number} amount Monto en moneda origen
    * @param {string} fromCode Código ISO moneda origen
    * @param {string} toCode Código ISO moneda destino
-   * @param {Array} currenciesList Lista de monedas con tasas a CLP
+   * @param {Array} currenciesList Lista de monedas con tasas respecto a la moneda base
    * @param {number|null} customRate Tasa personalizada opcional
    * @returns {{ sourceAmount: number, targetAmount: number, effectiveRate: number, fromCurrency: string, toCurrency: string }}
    */
   function calcularConversionMoneda(amount, fromCode, toCode, currenciesList = [], customRate = null) {
     const amt = Number(amount) || 0;
-    const fromUpper = (fromCode || "CLP").toUpperCase();
-    const toUpper = (toCode || "CLP").toUpperCase();
+    const currList = Array.isArray(currenciesList) && currenciesList.length > 0
+      ? currenciesList
+      : CURRENCIES_BASE;
+    const baseCode = obtenerMonedaBase(currList).code;
+
+    const fromUpper = (fromCode || baseCode).toUpperCase();
+    const toUpper = (toCode || baseCode).toUpperCase();
 
     if (fromUpper === toUpper) {
       return {
@@ -879,12 +1014,8 @@
       };
     }
 
-    const currList = Array.isArray(currenciesList) && currenciesList.length > 0
-      ? currenciesList
-      : CURRENCIES_BASE;
-
     const findRate = (code) => {
-      if (code === "CLP") return 1.0;
+      if (code === baseCode) return 1.0;
       const found = currList.find((c) => (c.code || "").toUpperCase() === code);
       return found ? Number(found.rateToCLP || 1.0) : 1.0;
     };
@@ -895,21 +1026,21 @@
     // Si se pasa customRate explícito:
     if (customRate !== null && customRate !== undefined && !isNaN(Number(customRate)) && Number(customRate) > 0) {
       const cr = Number(customRate);
-      if (fromUpper === "CLP") {
+      if (fromUpper === baseCode) {
         rateTo = cr;
-      } else if (toUpper === "CLP") {
+      } else if (toUpper === baseCode) {
         rateFrom = cr;
       }
     }
 
-    // Conversión estándar vía CLP:
+    // Conversión estándar vía moneda base:
     const targetAmount = (amt * rateFrom) / rateTo;
 
     // Tasa efectiva representativa
     let effectiveRate = 1.0;
-    if (fromUpper === "CLP") {
+    if (fromUpper === baseCode) {
       effectiveRate = rateTo;
-    } else if (toUpper === "CLP") {
+    } else if (toUpper === baseCode) {
       effectiveRate = rateFrom;
     } else {
       effectiveRate = rateFrom / rateTo;
@@ -1912,18 +2043,18 @@
   const CATALOGO_PLAN_CUENTAS_PERSONAL_BASE = [
     // CLASE 1: ACTIVOS
     { id: "P-1-1-01", code: "1.1.01", name: "Efectivo y Caja", classNumber: 1, classType: "asset", groupName: "1.1 Activo Circulante / Disponible", nature: "debit", isSystem: true, icon: "banknote" },
-    { id: "P-1-1-02", code: "1.1.02", name: "Cuentas Bancarias Corrientes y Vista", classNumber: 1, classType: "asset", groupName: "1.1 Activo Circulante / Disponible", nature: "debit", isSystem: true, icon: "landmark" },
+    { id: "P-1-1-02", code: "1.1.02", name: "Cuentas Bancarias (Corriente y Débito)", classNumber: 1, classType: "asset", groupName: "1.1 Activo Circulante / Disponible", nature: "debit", isSystem: true, icon: "landmark" },
     { id: "P-1-1-03", code: "1.1.03", name: "Billeteras Digitales (Apps)", classNumber: 1, classType: "asset", groupName: "1.1 Activo Circulante / Disponible", nature: "debit", isSystem: true, icon: "wallet" },
     { id: "P-1-2-01", code: "1.2.01", name: "Fondos de Ahorro y Depósitos a Plazo", classNumber: 1, classType: "asset", groupName: "1.2 Inversiones y Ahorro Líquido", nature: "debit", isSystem: true, icon: "trending-up" },
     { id: "P-1-2-02", code: "1.2.02", name: "Inversiones Financieras y Fondos Mutuos", classNumber: 1, classType: "asset", groupName: "1.2 Inversiones y Ahorro Líquido", nature: "debit", isSystem: true, icon: "line-chart" },
     { id: "P-1-3-01", code: "1.3.01", name: "Inmuebles y Vivienda Propia", classNumber: 1, classType: "asset", groupName: "1.3 Bienes y Activos Fijos Personales", nature: "debit", isSystem: true, icon: "home" },
     { id: "P-1-3-02", code: "1.3.02", name: "Vehículos y Movilidad Personal", classNumber: 1, classType: "asset", groupName: "1.3 Bienes y Activos Fijos Personales", nature: "debit", isSystem: true, icon: "car" },
     { id: "P-1-3-03", code: "1.3.03", name: "Tecnología, Computación y Equipamiento", classNumber: 1, classType: "asset", groupName: "1.3 Bienes y Activos Fijos Personales", nature: "debit", isSystem: true, icon: "laptop" },
-    { id: "P-1-3-04", code: "1.3.04", name: "Mobiliario y Enseres del Hogar", classNumber: 1, classType: "asset", groupName: "1.3 Bienes y Activos Fijos Personales", nature: "debit", isSystem: true, icon: "armchair" },
+    { id: "P-1-3-04", code: "1.3.04", name: "Mobiliario y Equipamiento del Hogar", classNumber: 1, classType: "asset", groupName: "1.3 Bienes y Activos Fijos Personales", nature: "debit", isSystem: true, icon: "armchair" },
 
     // CLASE 2: PASIVOS
     { id: "P-2-1-01", code: "2.1.01", name: "Tarjetas de Crédito", classNumber: 2, classType: "liability", groupName: "2.1 Pasivo Circulante / Corto Plazo", nature: "credit", isSystem: true, icon: "credit-card" },
-    { id: "P-2-1-02", code: "2.1.02", name: "Líneas de Sobregiro y Créditos Rotativos", classNumber: 2, classType: "liability", groupName: "2.1 Pasivo Circulante / Corto Plazo", nature: "credit", isSystem: true, icon: "alert-circle" },
+    { id: "P-2-1-02", code: "2.1.02", name: "Líneas de Crédito y Sobregiros", classNumber: 2, classType: "liability", groupName: "2.1 Pasivo Circulante / Corto Plazo", nature: "credit", isSystem: true, icon: "alert-circle" },
     { id: "P-2-1-03", code: "2.1.03", name: "Préstamos Familiares y de Terceros", classNumber: 2, classType: "liability", groupName: "2.1 Pasivo Circulante / Corto Plazo", nature: "credit", isSystem: true, icon: "users" },
     { id: "P-2-2-01", code: "2.2.01", name: "Créditos Hipotecarios", classNumber: 2, classType: "liability", groupName: "2.2 Pasivo a Largo Plazo", nature: "credit", isSystem: true, icon: "building" },
     { id: "P-2-2-02", code: "2.2.02", name: "Créditos Automotrices y de Consumo", classNumber: 2, classType: "liability", groupName: "2.2 Pasivo a Largo Plazo", nature: "credit", isSystem: true, icon: "file-text" },
@@ -2754,21 +2885,44 @@
             (localTime === remoteTime && (remoteRate <= 1e-6 && localRate > 1e-6));
 
           if (remoteWins) {
-            if (localRate !== remoteRate || lc.name !== rc.name || lc.symbol !== rc.symbol) {
+            if (localRate !== remoteRate || lc.name !== rc.name || lc.symbol !== rc.symbol || Boolean(lc.isBase) !== Boolean(rc.isBase)) {
               hasCurrenciesUpdated = true;
             }
             currencyMap.set(key, { ...lc, ...rc });
           } else if (localWins) {
             currencyMap.set(key, { ...rc, ...lc });
           } else {
-            const bestRate = localRate > 0 ? localRate : (remoteRate > 0 ? remoteRate : (key === "CLP" ? 1.0 : 1.0));
+            const bestRate = localRate > 0 ? localRate : (remoteRate > 0 ? remoteRate : 1.0);
             currencyMap.set(key, { ...rc, ...lc, rateToCLP: bestRate });
           }
         }
       });
 
-      if (!currencyMap.has("CLP")) {
-        currencyMap.set("CLP", { code: "CLP", name: "Peso Chileno", symbol: "$", rateToCLP: 1.0, isBase: true });
+      // Garantizar exactamente una moneda base activa (Spec 062)
+      const allMerged = Array.from(currencyMap.values());
+      const baseCandidates = allMerged.filter(c => c && c.isBase === true);
+      if (baseCandidates.length === 0) {
+        if (!currencyMap.has("CLP")) {
+          currencyMap.set("CLP", { code: "CLP", name: "Peso Chileno", symbol: "$", rateToCLP: 1.0, isBase: true });
+        } else {
+          const clpItem = currencyMap.get("CLP");
+          currencyMap.set("CLP", { ...clpItem, isBase: true, rateToCLP: 1.0 });
+        }
+      } else if (baseCandidates.length > 1) {
+        // Si hay más de una moneda marcada como base, prevalece la actualizada más recientemente
+        baseCandidates.sort((a, b) => {
+          const ta = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+          const tb = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+          return tb - ta;
+        });
+        const winnerCode = String(baseCandidates[0].code).toUpperCase();
+        currencyMap.forEach((val, k) => {
+          currencyMap.set(k, {
+            ...val,
+            isBase: k === winnerCode,
+            rateToCLP: k === winnerCode ? 1.0 : val.rateToCLP
+          });
+        });
       }
     }
     const mergedCurrencies = Array.from(currencyMap.values());
@@ -2940,9 +3094,13 @@
       ? options.currencies
       : CURRENCIES_BASE;
 
+    const baseCode = (options.baseCurrency && String(options.baseCurrency).trim().toUpperCase())
+      || obtenerMonedaBase(currList).code;
+
     const getRate = (currCode) => {
-      if (!currCode || currCode.toUpperCase() === "CLP") return 1.0;
-      const found = currList.find(c => (c.code || "").toUpperCase() === currCode.toUpperCase());
+      const upper = (currCode || baseCode).toUpperCase();
+      if (upper === baseCode) return 1.0;
+      const found = currList.find(c => (c.code || "").toUpperCase() === upper);
       return found ? Number(found.rateToCLP || 1.0) : 1.0;
     };
 
@@ -2958,16 +3116,16 @@
     accList.forEach(acc => {
       if (acc.isExcludedFromTotal) return;
       const balOriginal = Number(acc.currentBalance) || 0;
-      const curr = (acc.currency || "CLP").toUpperCase();
+      const curr = (acc.currency || baseCode).toUpperCase();
       const rate = getRate(curr);
       const balCLP = balOriginal * rate;
 
-      if (curr !== "CLP" && !usedCurrencies.has(curr)) {
+      if (curr !== baseCode && !usedCurrencies.has(curr)) {
         usedCurrencies.add(curr);
         notasCambiarias.push({
           currency: curr,
           rateToCLP: rate,
-          message: `1 ${curr} = ${rate.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CLP`
+          message: `1 ${curr} = ${rate.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${baseCode}`
         });
       }
 
@@ -3115,8 +3273,8 @@
     const estaCuadrado = Math.abs(diferenciaCuadratura) < 0.001;
 
     return {
-      fechaCorte: options.endDate || options.cutoffDate || new Date().toISOString().slice(0, 10),
-      monedaReporte: "CLP",
+      fechaCorte: options.endDate || options.cutoffDate || obtenerFechaLocalISO(),
+      monedaReporte: baseCode,
       activos: {
         circulante: {
           cuentas: cuentasActivoCirculante,
@@ -3734,7 +3892,10 @@
     normalizarSaldoInicialCuenta,
     puedeEliminarCuenta,
     purgarMovimientosDeCuenta,
+    CURRENCIES_CATALOG_GLOBAL,
     CURRENCIES_BASE,
+    obtenerMonedaBase,
+    establecerMonedaBase,
     validarMoneda,
     calcularConversionMoneda,
     CATALOGO_PLAN_CUENTAS_PERSONAL_BASE,

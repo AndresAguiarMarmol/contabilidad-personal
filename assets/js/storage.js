@@ -30,6 +30,7 @@
     DELETED_GOALS: "finance_deleted_goals_data",
     DELETED_SUPPLIERS: "finance_deleted_suppliers_data",
     THEME: "finance_theme",
+    LANGUAGE: "finance_language",
     DB_CONFIG: "finance_remote_db_config",
     AUTH_SESSION: "finance_auth_session",
     BIOMETRIC_CREDENTIAL: "finance_biometric_credential",
@@ -652,6 +653,30 @@
       if (ls) {
         try {
           ls.setItem(STORAGE_KEYS.THEME, theme);
+        } catch (e) {}
+      }
+    },
+
+    // --- IDIOMA DE LA APLICACIÓN (SPEC 062) ---
+    getLanguage() {
+      const ls = getLocalStorage();
+      try {
+        const saved = ls ? ls.getItem(STORAGE_KEYS.LANGUAGE) : null;
+        if (saved === "es" || saved === "en") return saved;
+        if (typeof navigator !== "undefined" && navigator.language) {
+          const navLang = String(navigator.language).toLowerCase();
+          if (navLang.startsWith("en")) return "en";
+        }
+      } catch (e) {}
+      return "es";
+    },
+
+    saveLanguage(lang) {
+      const ls = getLocalStorage();
+      if (ls) {
+        try {
+          const clean = String(lang || "es").toLowerCase().slice(0, 2);
+          ls.setItem(STORAGE_KEYS.LANGUAGE, clean === "en" ? "en" : "es");
         } catch (e) {}
       }
     },

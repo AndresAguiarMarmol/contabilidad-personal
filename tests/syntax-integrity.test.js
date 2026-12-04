@@ -9,6 +9,7 @@ const ROOT_DIR = path.join(__dirname, "..");
 const JS_FILES = [
   "assets/js/app.js",
   "assets/js/financeCalculations.js",
+  "assets/js/i18n.js",
   "assets/js/storage.js",
   "assets/js/dbAdapter.js",
   "assets/js/license.js",

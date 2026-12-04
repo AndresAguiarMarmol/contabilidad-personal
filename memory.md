@@ -34,6 +34,8 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
   - Array de IDs de proveedores eliminados (`deletedSuppliers`) para evitar su resurrección en la sincronización en la nube.
 - **Clave:** `finance_theme`
   - Valores: `"dark"` | `"light"`. Gestiona el modo de color persistido en `<html>`.
+- **Clave:** `finance_language` (Spec 062)
+  - Valores: `"es"` (Español Neutro Internacional) | `"en"` (English). Gestiona el idioma de interfaz y traducción de cuentas base del sistema.
 - **Clave:** `finance_auth_session` (Spec 021)
   - Objeto de sesión de Firebase Authentication: `uid`, `email`, `idToken`, `refreshToken`, `expiresAt` (timestamp ms), `emailVerified` (booleano, Spec 040).
 - **Clave:** `finance_device_id` (Spec 053)
@@ -63,6 +65,20 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 2. Decisiones vigentes
+
+- **Universalización Comercial — Moneda Base Configurable, Nombres Neutros en Español y Multi-idioma ES/EN (Spec 062):**
+  - **Respaldo Seguro de Base de Datos:** Creado respaldo completo local de Cloud Firestore (`mi-propia-contabilidad`, 2 colecciones, 11 documentos: 4 workspaces + 7 backups, 716.3 KB) en `backups/` y añadido `.gitignore` excluyendo `backups/` y `*.backup.json` para garantizar que ningún dato financiero privado se suba al repositorio público de GitHub.
+  - **Moneda Base Dinámica Elegible (`assets/js/financeCalculations.js`):**
+    - `CURRENCIES_CATALOG_GLOBAL` expone las 12 principales divisas internacionales (`USD`, `EUR`, `CLP`, `MXN`, `COP`, `ARS`, `PEN`, `BRL`, `GBP`, `UYU`, `CAD`, `CHF`).
+    - `obtenerMonedaBase(currenciesList)` resuelve dinámicamente la divisa activa con `isBase: true` (retrocompatible con `CLP` si no hay ninguna marcada).
+    - `establecerMonedaBase(currenciesList, nuevoCodigoBase)` cambia la moneda base (añadiéndola desde el catálogo global si no existía), fija su tasa en `1.0` y recalcula proporcionalmente las tasas de cambio de todas las demás divisas con `updatedAt` ISO para sincronización LWW.
+    - `calcularPatrimonioNeto`, `calcularConversionMoneda`, `generarBalanceGeneral`, `fusionarEstadoContable` (garantizando exactamente una sola moneda `isBase: true`), `formatMoney` y los reportes contables utilizan dinámicamente la moneda base elegida en lugar de `CLP` fijo.
+  - **Nombres Neutros en Español e Internacionalización (`assets/js/i18n.js`):**
+    - Neutralizados localismos chilenos en `CATALOGO_PLAN_CUENTAS_PERSONAL_BASE` (`Cuentas Bancarias (Corriente y Débito)`, `Líneas de Crédito y Sobregiros`, `Mobiliario y Equipamiento del Hogar`) y en UI (`IFRS` en reportes, sin referencias exclusivas a "normativa chilena" o "Pesos Chilenos" fijos).
+    - Nuevo módulo `assets/js/i18n.js` con soporte para Español Neutro Internacional (`es`) e Inglés (`en`), traducción del DOM (`aplicarIdiomaDOM`) y traducción automática de cuentas base del sistema (`traducirNombreCuenta`) preservando los nombres de cuentas personalizadas.
+    - Persistencia de idioma en `Storage` (`finance_language`: `getLanguage()` / `saveLanguage()`).
+  - **Preferencias Regionales en UI (`index.html` y `assets/js/app.js`):** Nueva tarjeta `#settings-regional-section` en Configuración con `#settings-base-currency` y `#settings-language-select`, más selector rápido `#currencies-base-select` y cabeceras dinámicas en la vista de Monedas.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/universal-currency-i18n.test.js` (6/6 aprobadas; 317/317 pruebas totales en verde, incluida integridad sintáctica de los 8 scripts JS).
 
 - **Corrección de Desfase de Fechas por Zona Horaria — Calendario Sin Desplazamiento UTC (Spec 061):**
   - **Causa Raíz Resuelta:** Al guardar un movimiento desde `<input type="date">` (`"2026-12-04"`), `new Date(dateVal).toISOString()` almacenaba medianoche UTC (`"2026-12-04T00:00:00.000Z"`). Al formatear `formatDate()` sin `timeZone: "UTC"` en zonas horarias `UTC-3` (Chile/Argentina), `00:00 UTC` retrocedía 3 horas hacia las `21:00` del día anterior (`03 dic 2026`). Además, `new Date().toISOString().slice(0, 10)` saltaba al día siguiente después de las 21:00 hora local.
@@ -408,6 +424,16 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-04 — Spec 062: Respaldo de BD Firestore y Universalización (Moneda Base Configurable + Nombres Neutros + Multi-idioma ES/EN) (SDD):**
+  - Generado respaldo completo de Cloud Firestore (`mi-propia-contabilidad`: 2 colecciones, 11 documentos, 716.3 KB) en `backups/firestore_mi-propia-contabilidad_2026-12-04T22-24-36.json` y creado `.gitignore` excluyendo `backups/` para proteger los datos privados fuera de GitHub.
+  - Creada especificación formal `specs/062-universalizar-moneda-base-e-idioma/spec.md` (formato EARS).
+  - Creado módulo universal de internacionalización `assets/js/i18n.js` con soporte para Español Neutro Internacional (`es`) e Inglés (`en`), traducción de DOM y traducción de cuentas base del Plan de Cuentas.
+  - Diseñada e implementada la suite TDD Red-Green en `tests/universal-currency-i18n.test.js` (6 pruebas aprobadas) y añadida verificación sintáctica de `assets/js/i18n.js` en `tests/syntax-integrity.test.js` (317/317 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Exportados `CURRENCIES_CATALOG_GLOBAL`, `obtenerMonedaBase` y `establecerMonedaBase`; desacoplados de `CLP` fijo `calcularPatrimonioNeto`, `calcularConversionMoneda`, `generarBalanceGeneral` y `fusionarEstadoContable`; neutralizados localismos chilenos en `CATALOGO_PLAN_CUENTAS_PERSONAL_BASE`.
+  - Actualizado `assets/js/storage.js`: Añadida clave `finance_language` con `getLanguage()` y `saveLanguage()`.
+  - Actualizados `index.html` y `assets/js/app.js`: Incorporada sección de Preferencias Regionales (`#settings-base-currency` y `#settings-language-select`), selector rápido `#currencies-base-select` y cabeceras dinámicas en Monedas, `formatMoney` y reportes dinámicos según moneda base activa, y carga de `assets/js/i18n.js`.
+  - Actualizado `sw.js`: Añadido `./assets/js/i18n.js` al caché y versión bumped a `contapersonal-v47`.
 
 - **2026-12-04 — Spec 061: Corrección de Desfase de Fechas por Zona Horaria (Calendario Sin Desplazamiento UTC) (SDD):**
   - Creada especificación formal `specs/061-fix-timezone-date-shift/spec.md` (formato EARS).
