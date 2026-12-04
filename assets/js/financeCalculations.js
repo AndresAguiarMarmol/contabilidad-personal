@@ -13,7 +13,7 @@
     root.ContaPersonal.Calculations = factory();
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  
+
   const TIPOS_CUENTA_VALIDOS = ["bank", "cash", "wallet", "savings", "credit_card"];
 
   const CONFIG_CUENTA_DEFECTO = {
@@ -1253,7 +1253,91 @@
    * @returns {Array} Transacciones filtradas
    */
   /**
-   * Ordena inmutablemente una lista de transacciones por fecha con desempate estable (Spec 059)
+   * Retorna la fecha local de calendario en formato YYYY-MM-DD sin desplazamiento UTC (Spec 061)
+   * @param {Date} [refDate] Fecha de referencia (por defecto, ahora)
+   * @returns {string} Ej. "2026-12-04"
+   */
+  function obtenerFechaLocalISO(refDate = new Date()) {
+    const d = (refDate instanceof Date && !isNaN(refDate.getTime())) ? refDate : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  /**
+   * Normaliza una fecha contable a mediodía UTC (YYYY-MM-DDT12:00:00.000Z) para evitar
+   * desplazamientos de día en cualquier zona horaria (Spec 061)
+   * @param {string|Date} rawDate Fecha de entrada (ej. "2026-12-04" o ISO existente)
+   * @param {Date} [refDate] Fecha local de respaldo cuando rawDate está vacío
+   * @returns {string} ISO normalizado a T12:00:00.000Z
+   */
+  function normalizarFechaContable(rawDate, refDate = new Date()) {
+    if (typeof rawDate === "string" && rawDate.trim()) {
+      const m = rawDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        return `${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z`;
+      }
+      const parsed = new Date(rawDate.trim());
+      if (!isNaN(parsed.getTime())) {
+        return `${obtenerFechaLocalISO(parsed)}T12:00:00.000Z`;
+      }
+    } else if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+      return `${obtenerFechaLocalISO(rawDate)}T12:00:00.000Z`;
+    }
+    return `${obtenerFechaLocalISO(refDate)}T12:00:00.000Z`;
+  }
+
+  /**
+   * Formatea una fecha calendario (YYYY-MM-DD o ISO) sin desplazamiento de zona horaria (Spec 061)
+   * Garantiza que "2026-12-04T00:00:00.000Z" o "2026-12-04" siempre se muestre como 04 dic 2026
+   * @param {string|Date} isoStr Fecha a formatear
+   * @param {string} [locale="es-ES"] Configuración regional
+   * @returns {string} Fecha legible o "-"
+   */
+  function formatearFechaCalendario(isoStr, locale = "es-ES") {
+    if (!isoStr) return "-";
+    if (typeof isoStr === "string") {
+      const m = isoStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        const year = Number(m[1]);
+        const month = Number(m[2]);
+        const day = Number(m[3]);
+        const utcDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+        if (!isNaN(utcDate.getTime())) {
+          return utcDate.toLocaleDateString(locale, {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC"
+          });
+        }
+      }
+    }
+    const fallback = new Date(isoStr);
+    if (isNaN(fallback.getTime())) return "-";
+    return fallback.toLocaleDateString(locale, {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC"
+    });
+  }
+
+  function parsearDiaCalendarioUtcMs(raw) {
+    if (!raw) return 0;
+    if (typeof raw === "string") {
+      const m = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+    }
+    const ms = new Date(raw).getTime();
+    return isNaN(ms) ? 0 : ms;
+  }
+
+  /**
+   * Ordena inmutablemente una lista de transacciones por fecha con desempate estable (Spec 059 & Spec 061)
    * @param {Array} transactions Lista de transacciones
    * @param {string} direccion "desc" (más recientes primero, default) | "asc" (más antiguos primero)
    * @returns {Array} Nueva lista ordenada cronológicamente
@@ -1269,8 +1353,8 @@
     };
 
     return transactions.slice().sort((a, b) => {
-      const timeA = parseTime(a && a.date);
-      const timeB = parseTime(b && b.date);
+      const timeA = parsearDiaCalendarioUtcMs(a && a.date);
+      const timeB = parsearDiaCalendarioUtcMs(b && b.date);
       if (timeA !== timeB) {
         return asc ? (timeA - timeB) : (timeB - timeA);
       }
@@ -1361,9 +1445,9 @@
 
       if (primaryCmp !== 0) return primaryCmp;
 
-      // Desempate estable: fecha más reciente primero dentro de cada grupo
-      const timeA = parseTime(a && a.date);
-      const timeB = parseTime(b && b.date);
+      // Desempate estable: fecha calendario más reciente primero dentro de cada grupo (Spec 060 & Spec 061)
+      const timeA = parsearDiaCalendarioUtcMs(a && a.date);
+      const timeB = parsearDiaCalendarioUtcMs(b && b.date);
       if (timeA !== timeB) return timeB - timeA;
 
       const updA = parseTime(a && a.updatedAt);
@@ -1893,9 +1977,9 @@
       cuentasPersonalizadas.forEach(p => {
         if (!p) return;
         // Buscar coincidencia en catálogo base por ID, por código base previo o por código actual
-        const targetIdx = catalogo.findIndex(c => 
-          (p.id && c.id === p.id) || 
-          (p.baseCode && c.code === p.baseCode) || 
+        const targetIdx = catalogo.findIndex(c =>
+          (p.id && c.id === p.id) ||
+          (p.baseCode && c.code === p.baseCode) ||
           (p.code && c.code === p.code)
         );
 
@@ -1947,9 +2031,9 @@
         const customCode = acc.codigoContable ? String(acc.codigoContable).trim() : null;
 
         // Verificar si ya existe en catálogo
-        const existingIdx = catalogo.findIndex(c => 
-          c.financialAccountId === acc.id || 
-          (customCode && c.code === customCode) || 
+        const existingIdx = catalogo.findIndex(c =>
+          c.financialAccountId === acc.id ||
+          (customCode && c.code === customCode) ||
           c.name.toLowerCase() === acc.name.toLowerCase()
         );
 
@@ -3118,7 +3202,7 @@
         const catCode = String(tx.categoryCode || "").trim();
         const catName = tx.category || "Ingreso Sin Categoría";
         const isNoOp = catCode.startsWith("4.2") || /inversión|rendimiento|dividendo|arriendo|capital/i.test(catName);
-        
+
         if (isNoOp) {
           totalIngresosNoOperacionales += amt;
           sumarCategoria(ingresosNoOpAgrupados, catName, catCode, catName, amt);
@@ -3431,7 +3515,7 @@
    */
   function purgarDatosDemoLocales(list = [], type = "accounts") {
     if (!Array.isArray(list)) return [];
-    
+
     const demoIdsRegex = /^(ACC-00\d|TX-2026-0\d+|BUD-00\d|GOAL-00\d)$/i;
     const demoExactIds = new Set([
       "ACC-001", "ACC-002", "ACC-003", "ACC-004", "ACC-005",
@@ -3443,7 +3527,7 @@
       if (!item || typeof item !== "object") return false;
       const id = String(item.id || "").trim();
       if (demoExactIds.has(id) || demoIdsRegex.test(id)) return false;
-      
+
       const name = String(item.name || item.title || item.description || "");
       if (name.includes("(Demo)")) return false;
 
@@ -3621,6 +3705,9 @@
     calcularProgresoMeta,
     aplicarAporteMeta,
     validarBackupJSON,
+    obtenerFechaLocalISO,
+    normalizarFechaContable,
+    formatearFechaCalendario,
     ordenarTransaccionesPorFecha,
     ordenarTransacciones,
     filtrarTransacciones,

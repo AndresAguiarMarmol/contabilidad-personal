@@ -95,14 +95,30 @@
     }
   };
 
-  // Formateador de fechas
+  // Formateador de fechas calendario sin desfase por zona horaria (Spec 061)
   const formatDate = (isoStr) => {
     if (!isoStr) return "-";
+    if (Calculations && typeof Calculations.formatearFechaCalendario === "function") {
+      return Calculations.formatearFechaCalendario(isoStr, "es-ES");
+    }
+    if (typeof isoStr === "string") {
+      const m = isoStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        const utcDate = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+        return utcDate.toLocaleDateString("es-ES", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC"
+        });
+      }
+    }
     const date = new Date(isoStr);
     return date.toLocaleDateString("es-ES", {
       day: "2-digit",
       month: "short",
-      year: "numeric"
+      year: "numeric",
+      timeZone: "UTC"
     });
   };
 
@@ -719,7 +735,7 @@
         const isIncome = tx.type === "income";
         const isTransfer = tx.type === "transfer";
         const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
-        
+
         const iconName = isSplit ? "split" : (isIncome ? "arrow-down-left" : isTransfer ? "arrow-left-right" : "arrow-up-right");
         const iconClass = isSplit ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400" : (isIncome ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400" : isTransfer ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400" : "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400");
         const amountColor = isIncome ? "text-emerald-600 dark:text-emerald-400" : isTransfer ? "text-blue-600 dark:text-blue-400" : "text-rose-600 dark:text-rose-400";
@@ -818,7 +834,7 @@
 
     container.innerHTML = filtered.map((acc) => {
       const isCredit = acc.type === "credit_card";
-      const balanceColor = isCredit 
+      const balanceColor = isCredit
         ? (acc.currentBalance < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white")
         : (acc.currentBalance >= 0 ? "text-slate-900 dark:text-white" : "text-rose-600 dark:text-rose-400");
 
@@ -930,7 +946,7 @@
     }
 
     const isCredit = account.type === "credit_card";
-    const balanceColor = isCredit 
+    const balanceColor = isCredit
       ? (account.currentBalance < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white")
       : (account.currentBalance >= 0 ? "text-slate-900 dark:text-white" : "text-rose-600 dark:text-rose-400");
 
@@ -1031,56 +1047,56 @@
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${filteredMovements.map((tx) => {
-                  const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
-                  
-                  let isAbono = false;
-                  let displayAmount = tx.amount;
-                  let relLabel = "";
+        const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
 
-                  if (isSplit) {
-                    if (tx.accountId === account.id) {
-                      isAbono = false;
-                      displayAmount = tx.amount;
-                      relLabel = "Cargo Pago Global (Split)";
-                    } else {
-                      const myLine = tx.splitLines.find(l => l.targetAccountId === account.id);
-                      if (myLine) {
-                        isAbono = true;
-                        displayAmount = myLine.amount;
-                        relLabel = "Partida recibida en esta cuenta";
-                      }
-                    }
-                  } else if (tx.type === "income") {
-                    isAbono = true;
-                  } else if (tx.type === "expense") {
-                    isAbono = false;
-                  } else if (tx.type === "transfer") {
-                    isAbono = tx.toAccountId === account.id;
-                    relLabel = isAbono ? "Transferencia Recibida (+)" : "Transferencia Enviada (-)";
-                  }
+        let isAbono = false;
+        let displayAmount = tx.amount;
+        let relLabel = "";
 
-                  const typeBadgeClass = isSplit
-                    ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300"
-                    : (tx.type === "income" 
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300" 
-                      : (tx.type === "transfer" ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"));
+        if (isSplit) {
+          if (tx.accountId === account.id) {
+            isAbono = false;
+            displayAmount = tx.amount;
+            relLabel = "Cargo Pago Global (Split)";
+          } else {
+            const myLine = tx.splitLines.find(l => l.targetAccountId === account.id);
+            if (myLine) {
+              isAbono = true;
+              displayAmount = myLine.amount;
+              relLabel = "Partida recibida en esta cuenta";
+            }
+          }
+        } else if (tx.type === "income") {
+          isAbono = true;
+        } else if (tx.type === "expense") {
+          isAbono = false;
+        } else if (tx.type === "transfer") {
+          isAbono = tx.toAccountId === account.id;
+          relLabel = isAbono ? "Transferencia Recibida (+)" : "Transferencia Enviada (-)";
+        }
 
-                  const splitDetailsHtml = isSplit ? `
+        const typeBadgeClass = isSplit
+          ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300"
+          : (tx.type === "income"
+            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+            : (tx.type === "transfer" ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"));
+
+        const splitDetailsHtml = isSplit ? `
                     <div class="mt-2 space-y-1 text-[11px] bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
                       <p class="font-bold text-slate-700 dark:text-slate-300 text-[10px] uppercase tracking-wider">Desglose de Partidas (${tx.splitLines.length}):</p>
                       ${tx.splitLines.map(l => {
-                        const isThisAcc = l.targetAccountId === account.id;
-                        return `
+          const isThisAcc = l.targetAccountId === account.id;
+          return `
                           <div class="flex items-center justify-between text-slate-600 dark:text-slate-300 ${isThisAcc ? 'font-bold text-emerald-600 dark:text-emerald-400' : ''}">
                             <span>• ${l.description || 'Partida'} ${isThisAcc ? '⭐ (Asignado a esta cuenta)' : ''}</span>
                             <span class="tabular-nums font-semibold">${formatMoney(l.amount)}</span>
                           </div>
                         `;
-                      }).join("")}
+        }).join("")}
                     </div>
                   ` : "";
 
-                  return `
+        return `
                     <tr class="account-tx-row hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-context-menu" data-tx-id="${escapeHtml(tx.id)}">
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${formatDate(tx.date)}</td>
                       <td class="py-3 px-4 whitespace-nowrap">
@@ -1118,7 +1134,7 @@
                       </td>
                     </tr>
                   `;
-                }).join("")}
+      }).join("")}
               </tbody>
             </table>
           </div>
@@ -1474,9 +1490,9 @@
               <div class="min-w-0">
                 <span class="font-semibold text-slate-800 dark:text-slate-100 block truncate">${escapeHtml(acc.name)}</span>
                 <div class="flex items-center gap-1.5 mt-0.5">
-                  ${isSub 
-                    ? `<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Subcuenta</span>`
-                    : (acc.isSystem ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Cuenta Base</span>' : (acc.financialAccountId ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">Billetera / Banco</span>' : '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">Personalizada</span>'))}
+                  ${isSub
+          ? `<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Subcuenta</span>`
+          : (acc.isSystem ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Cuenta Base</span>' : (acc.financialAccountId ? '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">Billetera / Banco</span>' : '<span class="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">Personalizada</span>'))}
                 </div>
               </div>
             </div>
@@ -1626,11 +1642,11 @@
       <!-- Tablas agrupadas por Clase Contable -->
       <div class="space-y-6">
         ${classesToRender.map(clsNum => {
-          const cfg = CLASSES_CONFIG[clsNum];
-          const classAccounts = filteredCatalog.filter(c => c.classNumber === clsNum);
-          if (classAccounts.length === 0 && search) return '';
+      const cfg = CLASSES_CONFIG[clsNum];
+      const classAccounts = filteredCatalog.filter(c => c.classNumber === clsNum);
+      if (classAccounts.length === 0 && search) return '';
 
-          return `
+      return `
             <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
               <div class="px-4 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div class="flex items-center gap-2">
@@ -1659,14 +1675,14 @@
                   </thead>
                   <tbody>
                     ${classAccounts.length > 0
-                      ? classAccounts.map(acc => renderAccountRow(acc)).join("")
-                      : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 text-xs">No hay cuentas en esta clase que coincidan con la búsqueda.</td></tr>`}
+          ? classAccounts.map(acc => renderAccountRow(acc)).join("")
+          : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 text-xs">No hay cuentas en esta clase que coincidan con la búsqueda.</td></tr>`}
                   </tbody>
                 </table>
               </div>
             </div>
           `;
-        }).join("")}
+    }).join("")}
       </div>
     `;
 
@@ -1766,7 +1782,7 @@
         if (typeof triggerAutoSync === "function") {
           triggerAutoSync({ notify: false });
         } else if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-          DbAdapter.syncBidirectional().catch(() => {});
+          DbAdapter.syncBidirectional().catch(() => { });
         }
       });
     });
@@ -1798,7 +1814,7 @@
       const planCats = Calculations && Calculations.obtenerCategoriasDesdePlan
         ? Calculations.obtenerCategoriasDesdePlan(catalog, "all")
         : [];
-      
+
       const categoryMap = new Map(); // name -> code
       planCats.forEach(c => categoryMap.set(c.name, c.code));
 
@@ -1867,7 +1883,7 @@
       const typeLabel = isSplit ? "Split" : (isIncome ? "Ingreso" : isTransfer ? "Transferencia" : "Gasto");
       const typeBadge = isSplit
         ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300"
-        : (isIncome 
+        : (isIncome
           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
           : isTransfer ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300");
 
@@ -1888,21 +1904,21 @@
         <div class="mt-2 space-y-1 text-[11px] bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
           <p class="font-bold text-slate-700 dark:text-slate-300 text-[10px] uppercase tracking-wider mb-1">Desglose de Partidas (${tx.splitLines.length}):</p>
           ${tx.splitLines.map(l => {
-            const destAcc = l.targetAccountId ? state.accounts.find(a => a.id === l.targetAccountId) : null;
-            let lineCatCode = l.categoryCode;
-            if (!lineCatCode && l.category && !destAcc && Calculations && Calculations.resolverCategoriaPlan) {
-              const res = Calculations.resolverCategoriaPlan(l.category, catalog);
-              if (res) lineCatCode = res.code;
-            }
-            const catBadge = lineCatCode ? `[${lineCatCode}] ${l.category}` : l.category;
-            const destLabel = destAcc ? `→ Cuenta: ${destAcc.name}` : `(${catBadge})`;
-            return `
+        const destAcc = l.targetAccountId ? state.accounts.find(a => a.id === l.targetAccountId) : null;
+        let lineCatCode = l.categoryCode;
+        if (!lineCatCode && l.category && !destAcc && Calculations && Calculations.resolverCategoriaPlan) {
+          const res = Calculations.resolverCategoriaPlan(l.category, catalog);
+          if (res) lineCatCode = res.code;
+        }
+        const catBadge = lineCatCode ? `[${lineCatCode}] ${l.category}` : l.category;
+        const destLabel = destAcc ? `→ Cuenta: ${destAcc.name}` : `(${catBadge})`;
+        return `
               <div class="flex items-center justify-between text-slate-600 dark:text-slate-300">
                 <span>• <strong class="text-slate-700 dark:text-slate-200">${l.description || 'Partida'}</strong> <span class="text-slate-400 font-normal">${destLabel}</span></span>
                 <span class="font-bold tabular-nums">${formatMoney(l.amount, account?.currency)}</span>
               </div>
             `;
-          }).join("")}
+      }).join("")}
         </div>
       ` : '';
 
@@ -2079,9 +2095,9 @@
                 </div>
 
                 <div class="text-[11px] pt-1">
-                  ${restante >= 0 
-                    ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">Disponible: ${formatMoney(restante)}</span>` 
-                    : `<span class="text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i> Sobregiro: ${formatMoney(Math.abs(restante))}</span>`}
+                  ${restante >= 0
+              ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">Disponible: ${formatMoney(restante)}</span>`
+              : `<span class="text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i> Sobregiro: ${formatMoney(Math.abs(restante))}</span>`}
                 </div>
               </div>
 
@@ -2126,7 +2142,7 @@
               renderActiveView();
               showToast("Presupuesto eliminado con éxito.", "info");
               if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-                DbAdapter.syncBidirectional().catch(() => {});
+                DbAdapter.syncBidirectional().catch(() => { });
               }
             }
           });
@@ -2179,9 +2195,9 @@
                 </div>
 
                 <div class="text-[11px] pt-1">
-                  ${progreso.isCompleted 
-                    ? `<span class="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">🏆 ¡Meta Cumplida con éxito!</span>` 
-                    : `<span class="text-slate-500 dark:text-slate-400">Faltan: <strong class="text-slate-700 dark:text-slate-300">${formatMoney(progreso.remainingAmount)}</strong></span>`}
+                  ${progreso.isCompleted
+              ? `<span class="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">🏆 ¡Meta Cumplida con éxito!</span>`
+              : `<span class="text-slate-500 dark:text-slate-400">Faltan: <strong class="text-slate-700 dark:text-slate-300">${formatMoney(progreso.remainingAmount)}</strong></span>`}
                 </div>
 
                 ${g.deadlineDate ? `<p class="text-[10px] text-slate-400">Fecha objetivo: ${formatDate(g.deadlineDate)}</p>` : ''}
@@ -2239,7 +2255,7 @@
               renderActiveView();
               showToast("Meta de ahorro eliminada.", "info");
               if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-                DbAdapter.syncBidirectional().catch(() => {});
+                DbAdapter.syncBidirectional().catch(() => { });
               }
             }
           });
@@ -2362,16 +2378,16 @@
       if (faceScannerStream) {
         try {
           faceScannerStream.getTracks().forEach(t => t.stop());
-        } catch (e) {}
+        } catch (e) { }
         faceScannerStream = null;
       }
-      try { modal.close(); } catch (e) {}
+      try { modal.close(); } catch (e) { }
     };
 
     btnClose?.addEventListener("click", detenerCamara, { once: true });
     btnCancel?.addEventListener("click", detenerCamara, { once: true });
 
-    try { modal.showModal(); } catch (e) {}
+    try { modal.showModal(); } catch (e) { }
     if (statusText) statusText.textContent = "Iniciando cámara frontal...";
 
     try {
@@ -2380,7 +2396,7 @@
           video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
         });
         video.srcObject = faceScannerStream;
-        await video.play().catch(() => {});
+        await video.play().catch(() => { });
 
         if (statusText) statusText.textContent = "Escaneando rostro... Mantén la mirada fija";
 
@@ -2984,22 +3000,22 @@
 
         const nuevo = Calculations && Calculations.crearProveedorObjeto
           ? Calculations.crearProveedorObjeto({
-              name: nameVal,
-              category: catName,
-              categoryCode: catCode,
-              paymentMethod: methodVal,
-              notes: notesVal
-            })
+            name: nameVal,
+            category: catName,
+            categoryCode: catCode,
+            paymentMethod: methodVal,
+            notes: notesVal
+          })
           : {
-              id: `SUP-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-              name: nameVal,
-              category: catName,
-              categoryCode: catCode,
-              paymentMethod: methodVal,
-              notes: notesVal,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString()
-            };
+            id: `SUP-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            name: nameVal,
+            category: catName,
+            categoryCode: catCode,
+            paymentMethod: methodVal,
+            notes: notesVal,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
         state.suppliers.push(nuevo);
       }
 
@@ -3129,7 +3145,9 @@
 
     modalTitle.textContent = txToEdit ? "Editar Movimiento" : "Registrar Nuevo Movimiento";
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+      ? Calculations.obtenerFechaLocalISO()
+      : new Date().toISOString().slice(0, 10);
     let selectedType = txToEdit ? (txToEdit.type || initialType) : initialType;
     let isSplitActive = Boolean(txToEdit && txToEdit.isSplit);
     let splitLines = [
@@ -3824,7 +3842,11 @@
 
       // Fecha de hoy por defecto (Decisión 1.a)
       const dateEl = document.getElementById("tx-input-date");
-      if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+      if (dateEl) {
+        dateEl.value = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+          ? Calculations.obtenerFechaLocalISO()
+          : new Date().toISOString().slice(0, 10);
+      }
 
       // Limpiar comprobante previo (Decisión 2.b)
       currentInvoicePdf = null;
@@ -4094,15 +4116,15 @@
         const existingSup = Calculations.buscarProveedorPorNombre
           ? Calculations.buscarProveedorPorNombre(state.suppliers, supplierVal)
           : (state.suppliers || []).find(s => {
-              if (!s || !s.name) return false;
-              const k = Calculations.canonicalizarNombreProveedor
-                ? Calculations.canonicalizarNombreProveedor(s.name)
-                : s.name.trim().toLowerCase();
-              const targetK = Calculations.canonicalizarNombreProveedor
-                ? Calculations.canonicalizarNombreProveedor(supplierVal)
-                : supplierVal.trim().toLowerCase();
-              return k === targetK;
-            });
+            if (!s || !s.name) return false;
+            const k = Calculations.canonicalizarNombreProveedor
+              ? Calculations.canonicalizarNombreProveedor(s.name)
+              : s.name.trim().toLowerCase();
+            const targetK = Calculations.canonicalizarNombreProveedor
+              ? Calculations.canonicalizarNombreProveedor(supplierVal)
+              : supplierVal.trim().toLowerCase();
+            return k === targetK;
+          });
 
         if (typeof Calculations.resolverActualizacionProveedor === "function") {
           const resSup = Calculations.resolverActualizacionProveedor({
@@ -4179,9 +4201,12 @@
         });
 
         const txId = (txToEdit && txToEdit.id) ? txToEdit.id : `TX-${Date.now()}`;
+        const normalizedSplitDate = (Calculations && typeof Calculations.normalizarFechaContable === "function")
+          ? Calculations.normalizarFechaContable(dateVal)
+          : (dateVal ? `${dateVal}T12:00:00.000Z` : new Date().toISOString());
         const tx = {
           id: txId,
-          date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
+          date: normalizedSplitDate,
           type: selectedType,
           amount: amountVal,
           description: descVal,
@@ -4316,9 +4341,12 @@
       }
 
       const txId = (txToEdit && txToEdit.id) ? txToEdit.id : `TX-${Date.now()}`;
+      const normalizedTxDate = (Calculations && typeof Calculations.normalizarFechaContable === "function")
+        ? Calculations.normalizarFechaContable(dateVal)
+        : (dateVal ? `${dateVal}T12:00:00.000Z` : new Date().toISOString());
       const tx = {
         id: txId,
-        date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
+        date: normalizedTxDate,
         type: selectedType,
         amount: amountVal,
         toAmount: toAmountVal,
@@ -4867,12 +4895,12 @@
     const modalBody = document.getElementById("modal-body");
     if (!modal || !modalTitle || !modalBody) return;
 
-    modalTitle.textContent = existing 
-      ? `Editar Cuenta Contable: ${existing.name}` 
+    modalTitle.textContent = existing
+      ? `Editar Cuenta Contable: ${existing.name}`
       : (parentAccount ? `Nueva Subcuenta de ${parentAccount.name}` : (initialParentCode ? `Nueva Subcuenta de ${initialParentCode}` : "Nueva Cuenta Contable Personal"));
 
-    const defaultClass = existing 
-      ? existing.classNumber 
+    const defaultClass = existing
+      ? existing.classNumber
       : (parentAccount ? parentAccount.classNumber : (state.chartOfAccountsFilter.group !== "all" ? Number(state.chartOfAccountsFilter.group) : 1));
 
     const defaultGroup = existing
@@ -4883,10 +4911,10 @@
       ? existing.nature
       : (parentAccount ? parentAccount.nature : ([1, 5].includes(defaultClass) ? "debit" : "credit"));
 
-    const initialCode = existing 
-      ? existing.code 
-      : (initialParentCode && Calculations && Calculations.generarSiguienteCodigoSubcuenta 
-        ? Calculations.generarSiguienteCodigoSubcuenta(initialParentCode, fullCatalog) 
+    const initialCode = existing
+      ? existing.code
+      : (initialParentCode && Calculations && Calculations.generarSiguienteCodigoSubcuenta
+        ? Calculations.generarSiguienteCodigoSubcuenta(initialParentCode, fullCatalog)
         : "");
 
     // Cuentas elegibles como padres (cuentas base o de nivel <= 3)
@@ -5052,8 +5080,8 @@
 
       if (existing) {
         const baseCodeRef = existing.baseCode || existing.code;
-        const targetIdx = state.planAccounts.findIndex(p => 
-          (p.id && (p.id === existing.id || p.id === existing.originalId)) || 
+        const targetIdx = state.planAccounts.findIndex(p =>
+          (p.id && (p.id === existing.id || p.id === existing.originalId)) ||
           (baseCodeRef && (p.code === baseCodeRef || p.baseCode === baseCodeRef)) ||
           p.code === existing.code
         );
@@ -5132,14 +5160,14 @@
 
       modal.close();
       renderActiveView();
-      const successMsg = parentCodeVal 
+      const successMsg = parentCodeVal
         ? `Subcuenta "${nameVal}" (${codeVal}) creada exitosamente bajo ${parentCodeVal}.`
         : `Cuenta contable "${nameVal}" guardada con éxito.`;
       showToast(successMsg, "success");
       if (typeof triggerAutoSync === "function") {
         triggerAutoSync({ notify: false });
       } else if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-        DbAdapter.syncBidirectional().catch(() => {});
+        DbAdapter.syncBidirectional().catch(() => { });
       }
     });
 
@@ -5289,7 +5317,7 @@
       modal.close();
       renderActiveView();
       if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-        DbAdapter.syncBidirectional().catch(() => {});
+        DbAdapter.syncBidirectional().catch(() => { });
       }
     });
 
@@ -5411,7 +5439,7 @@
       modal.close();
       renderActiveView();
       if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-        DbAdapter.syncBidirectional().catch(() => {});
+        DbAdapter.syncBidirectional().catch(() => { });
       }
     });
 
@@ -5503,7 +5531,7 @@
           showToast(`Aporte de ${formatMoney(aporte)} sumado a "${goal.title}".`, "success");
         }
         if (typeof DbAdapter !== "undefined" && DbAdapter && DbAdapter.getProvider() === "firebase") {
-          DbAdapter.syncBidirectional().catch(() => {});
+          DbAdapter.syncBidirectional().catch(() => { });
         }
       } catch (err) {
         showToast(err.message || "Error al aplicar aporte", "error");
@@ -5617,27 +5645,27 @@
     };
 
     // Filas Activo Circulante
-    const filasActivoCirculante = (data.activos.circulante.cuentas || []).map(c => 
+    const filasActivoCirculante = (data.activos.circulante.cuentas || []).map(c =>
       renderFila(c.code || "1.1.00", c.name, c.balanceCLP, c.currency, c.originalBalance)
     ).join("") || `<div class="py-2 text-slate-400 italic text-[11px]">Sin cuentas registradas</div>`;
 
     // Filas Activo Fijo
-    const filasActivoFijo = (data.activos.fijo.cuentas || []).map(c => 
+    const filasActivoFijo = (data.activos.fijo.cuentas || []).map(c =>
       renderFila(c.code || "1.3.00", c.name, c.balanceCLP)
     ).join("") || `<div class="py-2 text-slate-400 italic text-[11px]">Sin activos fijos valorizados</div>`;
 
     // Filas Pasivo Circulante
-    const filasPasivoCirculante = (data.pasivos.circulante.cuentas || []).map(c => 
+    const filasPasivoCirculante = (data.pasivos.circulante.cuentas || []).map(c =>
       renderFila(c.code || "2.1.00", c.name, c.balanceCLP, c.currency, c.originalBalance)
     ).join("") || `<div class="py-2 text-slate-400 italic text-[11px]">Sin obligaciones a corto plazo</div>`;
 
     // Filas Pasivo Largo Plazo
-    const filasPasivoLargoPlazo = (data.pasivos.largoPlazo.cuentas || []).map(c => 
+    const filasPasivoLargoPlazo = (data.pasivos.largoPlazo.cuentas || []).map(c =>
       renderFila(c.code || "2.2.00", c.name, c.balanceCLP)
     ).join("") || `<div class="py-2 text-slate-400 italic text-[11px]">Sin obligaciones a largo plazo</div>`;
 
     // Filas Patrimonio
-    const filasPatrimonio = (data.patrimonio.cuentas || []).map(c => 
+    const filasPatrimonio = (data.patrimonio.cuentas || []).map(c =>
       renderFila(c.code || "3.1.00", c.name, c.balanceCLP)
     ).join("");
 
@@ -5822,9 +5850,9 @@
           <div class="flex items-center gap-2">
             <i data-lucide="${data.cuadratura.estaCuadrado ? "check-circle-2" : "alert-triangle"}" class="w-4 h-4 flex-shrink-0"></i>
             <span>
-              ${data.cuadratura.estaCuadrado 
-                ? "<strong>Certificación Contable:</strong> Balance General en estricta cuadratura contable (Activos = Pasivos + Patrimonio). Descuadre: $0."
-                : `<strong>Alerta Contable:</strong> Descuadre contable detectado de ${formatMoney(data.cuadratura.diferencia, "CLP")}.`}
+              ${data.cuadratura.estaCuadrado
+        ? "<strong>Certificación Contable:</strong> Balance General en estricta cuadratura contable (Activos = Pasivos + Patrimonio). Descuadre: $0."
+        : `<strong>Alerta Contable:</strong> Descuadre contable detectado de ${formatMoney(data.cuadratura.diferencia, "CLP")}.`}
             </span>
           </div>
           <span class="font-mono text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${data.cuadratura.estaCuadrado ? "bg-emerald-100 dark:bg-emerald-900/60" : "bg-rose-100 dark:bg-rose-900/60"}">
@@ -6009,9 +6037,9 @@
                 ${formatMoney(data.resultadoNeto, "CLP")}
               </h2>
               <p class="text-xs ${data.esSuperavit ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}">
-                ${data.esSuperavit 
-                  ? "Capacidad de ahorro positiva acumulada en el patrimonio personal." 
-                  : "Los egresos del período superaron los ingresos registrados."}
+                ${data.esSuperavit
+        ? "Capacidad de ahorro positiva acumulada en el patrimonio personal."
+        : "Los egresos del período superaron los ingresos registrados."}
               </p>
             </div>
 

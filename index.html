@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="es" class="h-full">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ContaPersonal — Contabilidad y Finanzas Personales</title>
-  
+
   <meta name="theme-color" content="#10b981">
 
   <!-- Tipografía Google Fonts: Inter -->
@@ -58,15 +59,19 @@
   <!-- Estilos complementarios -->
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
-<body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased overflow-hidden">
+
+<body
+  class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased overflow-hidden">
 
   <!-- ======================================================== -->
   <!-- PANTALLA SPLASH INICIAL: CONTAPRO TRICOLOR (SPEC 055)     -->
   <!-- ======================================================== -->
-  <div id="app-splash-screen" class="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-500 ease-out">
+  <div id="app-splash-screen"
+    class="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center p-4 transition-opacity duration-500 ease-out">
     <div class="flex flex-col items-center justify-center text-center space-y-4 animate-fade-in">
       <!-- Título Grande Centrado ContaPro en Amarillo, Azul y Rojo -->
-      <h1 class="text-6xl sm:text-7xl md:text-8xl font-black tracking-tight select-none flex items-center justify-center drop-shadow-2xl">
+      <h1
+        class="text-6xl sm:text-7xl md:text-8xl font-black tracking-tight select-none flex items-center justify-center drop-shadow-2xl">
         <span style="color: #FACC15;" class="text-yellow-400 drop-shadow-[0_4px_20px_rgba(250,204,21,0.5)]">Con</span>
         <span style="color: #2563EB;" class="text-blue-600 drop-shadow-[0_4px_20px_rgba(37,99,235,0.5)]">ta</span>
         <span style="color: #DC2626;" class="text-red-600 drop-shadow-[0_4px_20px_rgba(220,38,38,0.5)]">Pro</span>
@@ -86,16 +91,21 @@
   <!-- ======================================================== -->
   <!-- PANTALLA DE ACCESO OBLIGATORIO - AUTH GATE (SPEC 022)   -->
   <!-- ======================================================== -->
-  <section id="auth-gate-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900 text-slate-100 overflow-y-auto">
-    <div class="max-w-md w-full bg-slate-800/90 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+  <section id="auth-gate-screen"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900 text-slate-100 overflow-y-auto">
+    <div
+      class="max-w-md w-full bg-slate-800/90 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
       <!-- Brand Header -->
       <div class="flex flex-col items-center text-center mb-6">
-        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-xl shadow-emerald-500/25 mb-3">
+        <div
+          class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-xl shadow-emerald-500/25 mb-3">
           <i data-lucide="wallet" class="w-6 h-6 sm:w-8 sm:h-8"></i>
         </div>
-        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Conta<span class="text-emerald-400">Personal</span></h1>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Conta<span
+            class="text-emerald-400">Personal</span></h1>
         <p class="text-xs text-slate-400 mt-1">Contabilidad y Finanzas Personales / Familiares</p>
-        <div class="mt-3 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-[11px] font-medium text-emerald-300 flex items-center gap-1.5">
+        <div
+          class="mt-3 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-[11px] font-medium text-emerald-300 flex items-center gap-1.5">
           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
           <span>Acceso Exclusivo Protegido con Firebase Auth</span>
         </div>
@@ -103,11 +113,13 @@
 
       <!-- Selector de Modo (Tabs) -->
       <div class="grid grid-cols-2 p-1 bg-slate-900/80 rounded-xl mb-5 text-xs font-semibold">
-        <button type="button" id="gate-tab-login" class="py-2.5 rounded-lg transition-all shadow-sm bg-slate-800 text-white flex items-center justify-center gap-1.5">
+        <button type="button" id="gate-tab-login"
+          class="py-2.5 rounded-lg transition-all shadow-sm bg-slate-800 text-white flex items-center justify-center gap-1.5">
           <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
           <span>Iniciar Sesión</span>
         </button>
-        <button type="button" id="gate-tab-register" class="py-2.5 rounded-lg transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
+        <button type="button" id="gate-tab-register"
+          class="py-2.5 rounded-lg transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
           <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
           <span>Crear Cuenta</span>
         </button>
@@ -119,7 +131,8 @@
           <label for="gate-input-email" class="block text-xs font-medium text-slate-300 mb-1">Correo Electrónico</label>
           <div class="relative">
             <i data-lucide="mail" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="email" id="gate-input-email" required placeholder="tu-correo@ejemplo.com" class="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-700 bg-slate-900/90 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+            <input type="email" id="gate-input-email" required placeholder="tu-correo@ejemplo.com"
+              class="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-700 bg-slate-900/90 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
           </div>
         </div>
 
@@ -127,19 +140,23 @@
           <label for="gate-input-password" class="block text-xs font-medium text-slate-300 mb-1">Contraseña</label>
           <div class="relative">
             <i data-lucide="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="password" id="gate-input-password" required placeholder="Tu contraseña" class="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-slate-700 bg-slate-900/90 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
-            <button type="button" id="btn-toggle-gate-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+            <input type="password" id="gate-input-password" required placeholder="Tu contraseña"
+              class="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-slate-700 bg-slate-900/90 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+            <button type="button" id="btn-toggle-gate-password"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
               <i data-lucide="eye" class="w-4 h-4"></i>
             </button>
           </div>
-          <p id="gate-password-help" class="text-[10px] text-slate-400 mt-1 hidden">ℹ Requisito para cuentas nuevas: mínimo 6 caracteres.</p>
+          <p id="gate-password-help" class="text-[10px] text-slate-400 mt-1 hidden">ℹ Requisito para cuentas nuevas:
+            mínimo 6 caracteres.</p>
         </div>
 
         <!-- Feedback Alerta -->
         <div id="gate-feedback" class="hidden p-3 rounded-xl text-xs"></div>
 
         <!-- Botón Submit -->
-        <button type="submit" id="btn-submit-gate" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-900/40 transition-all flex items-center justify-center gap-2 active:scale-95">
+        <button type="submit" id="btn-submit-gate"
+          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-900/40 transition-all flex items-center justify-center gap-2 active:scale-95">
           <span id="gate-submit-label">Iniciar Sesión</span>
           <span id="gate-spinner" class="hidden"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i></span>
         </button>
@@ -152,31 +169,37 @@
         </div>
 
         <!-- Botón de Reconocimiento Facial / Face ID (Spec 040) -->
-        <button type="button" id="btn-gate-biometric-login" class="w-full py-2.5 px-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 hover:text-emerald-200 font-semibold text-xs transition-all flex items-center justify-center gap-2 active:scale-95 shadow-sm">
+        <button type="button" id="btn-gate-biometric-login"
+          class="w-full py-2.5 px-4 rounded-xl border border-emerald-500/40 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 hover:text-emerald-200 font-semibold text-xs transition-all flex items-center justify-center gap-2 active:scale-95 shadow-sm">
           <i data-lucide="scan-face" class="w-4 h-4 text-emerald-400"></i>
           <span id="gate-biometric-label">Ingresar con Reconocimiento Facial / Face ID</span>
         </button>
       </form>
 
       <!-- Panel de Verificación de Correo Electrónico Pendiente (Spec 040) -->
-      <div id="gate-email-verification-panel" class="hidden mt-4 p-4 rounded-2xl bg-amber-950/70 border border-amber-600/50 text-amber-200 text-xs space-y-3">
+      <div id="gate-email-verification-panel"
+        class="hidden mt-4 p-4 rounded-2xl bg-amber-950/70 border border-amber-600/50 text-amber-200 text-xs space-y-3">
         <div class="flex items-start gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-amber-900/80 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+          <div
+            class="w-7 h-7 rounded-lg bg-amber-900/80 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
             <i data-lucide="mail-check" class="w-4 h-4"></i>
           </div>
           <div>
             <h4 class="font-bold text-amber-100 text-xs">Validación de Correo Requerida</h4>
             <p class="text-[11px] text-amber-300/90 mt-0.5">
-              Hemos enviado un correo de confirmación a <strong id="verification-target-email" class="font-mono text-white">tu correo</strong>. Haz clic en el enlace para activar tu cuenta.
+              Hemos enviado un correo de confirmación a <strong id="verification-target-email"
+                class="font-mono text-white">tu correo</strong>. Haz clic en el enlace para activar tu cuenta.
             </p>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
-          <button type="button" id="btn-check-email-verification" class="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm">
+          <button type="button" id="btn-check-email-verification"
+            class="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm">
             <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
             <span>Ya confirmé mi correo</span>
           </button>
-          <button type="button" id="btn-resend-verification-email" class="py-2 px-3 rounded-lg border border-amber-500/40 hover:bg-amber-900/40 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all">
+          <button type="button" id="btn-resend-verification-email"
+            class="py-2 px-3 rounded-lg border border-amber-500/40 hover:bg-amber-900/40 text-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all">
             <i data-lucide="send" class="w-3.5 h-3.5"></i>
             <span>Reenviar correo</span>
           </button>
@@ -201,7 +224,8 @@
         </p>
         <p class="flex items-center justify-center gap-1">
           <strong class="font-semibold text-slate-300">Contacto / WhatsApp:</strong>
-          <a href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors">
+          <a href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer"
+            class="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors">
             +56933395447
           </a>
         </p>
@@ -214,1058 +238,1294 @@
   <!-- ======================================================== -->
   <div id="app-container" class="hidden flex-1 flex flex-col md:flex-row h-full w-full overflow-hidden">
 
-  <!-- ======================================================== -->
-  <!-- SIDEBAR (Navegación Desktop + Drawer Mobile)             -->
-  <!-- ======================================================== -->
-  <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0 shadow-lg md:shadow-none">
-    
-    <!-- Brand Header -->
-    <div class="h-16 flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-          <i data-lucide="wallet" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <span class="font-bold text-base tracking-tight text-slate-900 dark:text-white">Conta<span class="text-emerald-600 dark:text-emerald-400">Personal</span></span>
-          <span class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Finanzas Personales</span>
-        </div>
-      </div>
-      <!-- Botón cerrar en móvil -->
-      <button id="btn-close-sidebar" class="md:hidden text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-        <i data-lucide="x" class="w-5 h-5"></i>
-      </button>
-    </div>
+    <!-- ======================================================== -->
+    <!-- SIDEBAR (Navegación Desktop + Drawer Mobile)             -->
+    <!-- ======================================================== -->
+    <aside id="sidebar"
+      class="fixed md:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0 shadow-lg md:shadow-none">
 
-    <!-- Navegación Principal de Finanzas -->
-    <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-      <button data-nav-view="dashboard" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300">
+      <!-- Brand Header -->
+      <div class="h-16 flex items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800">
         <div class="flex items-center gap-3">
-          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-          <span>Dashboard</span>
-        </div>
-      </button>
-
-      <button data-nav-view="accounts" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
-        <div class="flex items-center gap-3">
-          <i data-lucide="landmark" class="w-4 h-4"></i>
-          <span>Cuentas & Billeteras</span>
-        </div>
-      </button>
-
-      <button data-nav-view="transactions" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
-        <div class="flex items-center gap-3">
-          <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
-          <span>Movimientos</span>
-        </div>
-      </button>
-
-      <button data-nav-view="budgets" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
-        <div class="flex items-center gap-3">
-          <i data-lucide="pie-chart" class="w-4 h-4"></i>
-          <span>Presupuestos & Metas</span>
-        </div>
-        <span id="sidebar-budget-alert-badge" class="hidden px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">0</span>
-      </button>
-
-      <button data-nav-view="reports" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
-        <div class="flex items-center gap-3">
-          <i data-lucide="file-bar-chart" class="w-4 h-4"></i>
-          <span>Reportes</span>
-        </div>
-        <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">Chile</span>
-      </button>
-
-      <button data-nav-view="settings" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
-        <div class="flex items-center gap-3">
-          <i data-lucide="settings" class="w-4 h-4"></i>
-          <span>Configuración</span>
-        </div>
-      </button>
-    </nav>
-
-    <!-- Footer Sidebar con estado y utilidades -->
-    <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-      <!-- Indicador de Base de Datos -->
-      <div id="db-status-pill" class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="db-status-text">Local Storage</span>
-          </span>
-          <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Offline</span>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between pt-1">
-        <button id="btn-theme-toggle" title="Alternar tema oscuro/claro" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-          <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden"></i>
-          <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4"></i>
-        </button>
-
-        <button id="btn-reset-demo" title="Limpiar todos los datos contables locales" class="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          <span>Limpiar Datos</span>
-        </button>
-
-        <button id="btn-export-backup" title="Exportar respaldo JSON" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-          <i data-lucide="download" class="w-4 h-4"></i>
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Overlay para sidebar móvil -->
-  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-30 hidden md:hidden"></div>
-
-  <!-- ======================================================== -->
-  <!-- CONTENEDOR PRINCIPAL                                      -->
-  <!-- ======================================================== -->
-  <div class="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
-    
-    <!-- Top Header en 2 Líneas (Spec 030, Spec 031 & Spec 032: Safe Area iOS) -->
-    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-col justify-center px-3 sm:px-4 md:px-6 flex-shrink-0 gap-2 py-2 sm:py-2.5 header-safe">
-      <!-- Línea 1: Marca Institucional y Widget de Usuario -->
-      <div class="flex items-center justify-between w-full">
-        <!-- Lado Izquierdo: Identidad de Marca solicitada -->
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-            <i data-lucide="wallet" class="w-4 h-4"></i>
+          <div
+            class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
           </div>
-          <div class="min-w-0">
-            <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate block">
-              Conta<span class="text-emerald-600 dark:text-emerald-400">Personal</span>
+          <div>
+            <span class="font-bold text-base tracking-tight text-slate-900 dark:text-white">Conta<span
+                class="text-emerald-600 dark:text-emerald-400">Personal</span></span>
+            <span
+              class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Finanzas
+              Personales</span>
+          </div>
+        </div>
+        <!-- Botón cerrar en móvil -->
+        <button id="btn-close-sidebar" class="md:hidden text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navegación Principal de Finanzas -->
+      <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+        <button data-nav-view="dashboard"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <div class="flex items-center gap-3">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard</span>
+          </div>
+        </button>
+
+        <button data-nav-view="accounts"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="landmark" class="w-4 h-4"></i>
+            <span>Cuentas & Billeteras</span>
+          </div>
+        </button>
+
+        <button data-nav-view="transactions"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+            <span>Movimientos</span>
+          </div>
+        </button>
+
+        <button data-nav-view="budgets"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="pie-chart" class="w-4 h-4"></i>
+            <span>Presupuestos & Metas</span>
+          </div>
+          <span id="sidebar-budget-alert-badge"
+            class="hidden px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">0</span>
+        </button>
+
+        <button data-nav-view="reports"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="file-bar-chart" class="w-4 h-4"></i>
+            <span>Reportes</span>
+          </div>
+          <span
+            class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">Chile</span>
+        </button>
+
+        <button data-nav-view="settings"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>Configuración</span>
+          </div>
+        </button>
+      </nav>
+
+      <!-- Footer Sidebar con estado y utilidades -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <!-- Indicador de Base de Datos -->
+        <div id="db-status-pill"
+          class="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span id="db-status-text">Local Storage</span>
             </span>
-            <span class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Finanzas Personales
-            </span>
+            <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Offline</span>
           </div>
         </div>
 
-        <!-- Lado Derecho Línea 1: Widget de Sesión de Usuario y Badge de Licencia (Spec 021 & Spec 053) -->
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <div id="header-license-badge-container"></div>
-          <div id="auth-user-widget" class="flex items-center flex-shrink-0">
-            <!-- Render dinámico: botón Iniciar Sesión o perfil con email/avatar y Cerrar Sesión -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Línea 2: Título de Vista Activa y Acciones Rápidas con Menú -->
-      <div class="flex items-center justify-between w-full pt-1.5 border-t border-slate-100 dark:border-slate-800/60">
-        <!-- Lado Izquierdo Línea 2: Contexto y Título de vista activa -->
-        <div class="flex flex-col min-w-0 pr-2">
-          <h1 id="page-title" class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">Dashboard Patrimonial</h1>
-          <p id="page-subtitle" class="text-[10px] text-slate-400 truncate max-w-[180px] sm:max-w-xs">Resumen de patrimonio neto, ingresos y gastos</p>
-        </div>
-
-        <!-- Lado Derecho Línea 2: Acciones Rápidas y Botón de Menú -->
-        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <button id="btn-quick-sync" title="Sincronizar con la nube (Firebase)" class="flex items-center gap-1.5 p-1.5 sm:px-2 sm:py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-sm transition-all active:scale-95">
-            <i id="quick-sync-icon" data-lucide="cloud" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-            <span id="quick-sync-text" class="hidden sm:inline">Sincronizar</span>
+        <div class="flex items-center justify-between pt-1">
+          <button id="btn-theme-toggle" title="Alternar tema oscuro/claro"
+            class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+            <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
 
-          <button id="btn-quick-new-tx" title="Nuevo Movimiento" class="flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all shadow-emerald-600/20 active:scale-95">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Nuevo Movimiento</span>
+          <button id="btn-reset-demo" title="Limpiar todos los datos contables locales"
+            class="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Limpiar Datos</span>
           </button>
 
-          <!-- Botón Menú a la derecha (Spec 030) -->
-          <button id="btn-open-sidebar" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm transition-all text-xs font-semibold active:scale-95" title="Abrir / Alternar Menú de Navegación">
-            <i data-lucide="menu" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
-            <span>Menú</span>
+          <button id="btn-export-backup" title="Exportar respaldo JSON"
+            class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i data-lucide="download" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
-    </header>
+    </aside>
 
-    <!-- Contenedor scrollable de vistas -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950 flex flex-col min-h-0 main-scroll-safe">
+    <!-- Overlay para sidebar móvil -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-30 hidden md:hidden"></div>
 
-      <!-- ==================================================== -->
-      <!-- VISTA 1: DASHBOARD PATRIMONIAL                       -->
-      <!-- ==================================================== -->
-      <section id="view-dashboard" class="space-y-6">
-        
-        <!-- Tarjetas de Métricas Clave de Finanzas Personales (Spec 028) -->
-        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-          <!-- Métrica 1: Patrimonio Neto -->
-          <div class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div class="min-w-0 pr-1">
-              <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Patrimonio Neto Total</p>
-              <h3 id="dash-net-worth" class="text-base sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-white mt-0.5 sm:mt-1 tabular-nums truncate">$0</h3>
-              <p id="dash-assets-summary" class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Activos vs Deudas</p>
+    <!-- ======================================================== -->
+    <!-- CONTENEDOR PRINCIPAL                                      -->
+    <!-- ======================================================== -->
+    <div class="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
+
+      <!-- Top Header en 2 Líneas (Spec 030, Spec 031 & Spec 032: Safe Area iOS) -->
+      <header
+        class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-col justify-center px-3 sm:px-4 md:px-6 flex-shrink-0 gap-2 py-2 sm:py-2.5 header-safe">
+        <!-- Línea 1: Marca Institucional y Widget de Usuario -->
+        <div class="flex items-center justify-between w-full">
+          <!-- Lado Izquierdo: Identidad de Marca solicitada -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div
+              class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-sm flex-shrink-0">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
             </div>
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-              <i data-lucide="scale" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+            <div class="min-w-0">
+              <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate block">
+                Conta<span class="text-emerald-600 dark:text-emerald-400">Personal</span>
+              </span>
+              <span
+                class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
+                Finanzas Personales
+              </span>
             </div>
           </div>
 
-          <!-- Métrica 2: Ingresos del Mes -->
-          <div class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div class="min-w-0 pr-1">
-              <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Ingresos del Mes</p>
-              <h3 id="dash-month-income" class="text-base sm:text-xl md:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1 tabular-nums truncate">$0</h3>
-              <p id="dash-income-count" class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Sueldos y honorarios</p>
-            </div>
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-              <i data-lucide="arrow-down-left" class="w-4 h-4 sm:w-6 sm:h-6"></i>
-            </div>
-          </div>
-
-          <!-- Métrica 3: Gastos del Mes -->
-          <div class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div class="min-w-0 pr-1">
-              <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Gastos del Mes</p>
-              <h3 id="dash-month-expense" class="text-base sm:text-xl md:text-2xl font-bold text-rose-600 dark:text-rose-400 mt-0.5 sm:mt-1 tabular-nums truncate">$0</h3>
-              <p id="dash-expense-count" class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Gastos de vida</p>
-            </div>
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
-              <i data-lucide="arrow-up-right" class="w-4 h-4 sm:w-6 sm:h-6"></i>
-            </div>
-          </div>
-
-          <!-- Métrica 4: Tasa de Ahorro -->
-          <div class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-            <div class="min-w-0 pr-1">
-              <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Tasa de Ahorro</p>
-              <h3 id="dash-savings-rate" class="text-base sm:text-xl md:text-2xl font-bold text-purple-600 dark:text-purple-400 mt-0.5 sm:mt-1 tabular-nums truncate">0%</h3>
-              <p id="dash-savings-amount" class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Balance neto del mes</p>
-            </div>
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
-              <i data-lucide="piggy-bank" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+          <!-- Lado Derecho Línea 1: Widget de Sesión de Usuario y Badge de Licencia (Spec 021 & Spec 053) -->
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <div id="header-license-badge-container"></div>
+            <div id="auth-user-widget" class="flex items-center flex-shrink-0">
+              <!-- Render dinámico: botón Iniciar Sesión o perfil con email/avatar y Cerrar Sesión -->
             </div>
           </div>
         </div>
 
-        <!-- Banner de Alertas Presupuestarias Activas -->
-        <div id="dash-budget-alerts" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Estado de Presupuestos Mensuales</h2>
-            </div>
-            <button data-nav-view="budgets" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Ver presupuestos &rarr;</button>
-          </div>
-          <div id="dash-budget-progress-list" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <!-- Dinámico -->
-          </div>
-        </div>
-
-        <!-- Dos Columnas: Distribución de Gastos y Últimos Movimientos -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          
-          <!-- Desglose de Gastos por Categoría -->
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <i data-lucide="pie-chart" class="w-4 h-4 text-slate-500"></i>
-                Distribución de Gastos
-              </h2>
-              <span class="text-xs text-slate-400">Mes Actual</span>
-            </div>
-            <div id="dash-category-distribution" class="space-y-3">
-              <!-- Dinámico -->
-            </div>
+        <!-- Línea 2: Título de Vista Activa y Acciones Rápidas con Menú -->
+        <div class="flex items-center justify-between w-full pt-1.5 border-t border-slate-100 dark:border-slate-800/60">
+          <!-- Lado Izquierdo Línea 2: Contexto y Título de vista activa -->
+          <div class="flex flex-col min-w-0 pr-2">
+            <h1 id="page-title"
+              class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">Dashboard
+              Patrimonial</h1>
+            <p id="page-subtitle" class="text-[10px] text-slate-400 truncate max-w-[180px] sm:max-w-xs">Resumen de
+              patrimonio neto, ingresos y gastos</p>
           </div>
 
-          <!-- Últimos Movimientos Registrados -->
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
-                Últimos Movimientos
-              </h2>
-              <button data-nav-view="transactions" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline">Ver todos</button>
-            </div>
-            <div id="dash-recent-transactions" class="divide-y divide-slate-100 dark:divide-slate-800">
-              <!-- Dinámico -->
-            </div>
-          </div>
-        </div>
-      </section>
+          <!-- Lado Derecho Línea 2: Acciones Rápidas y Botón de Menú -->
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <button id="btn-quick-sync" title="Sincronizar con la nube (Firebase)"
+              class="flex items-center gap-1.5 p-1.5 sm:px-2 sm:py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-sm transition-all active:scale-95">
+              <i id="quick-sync-icon" data-lucide="cloud" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+              <span id="quick-sync-text" class="hidden sm:inline">Sincronizar</span>
+            </button>
 
-      <!-- ==================================================== -->
-      <!-- VISTA 2: CUENTAS & BILLETERAS                        -->
-      <!-- ==================================================== -->
-      <section id="view-accounts" class="hidden space-y-5">
-        <!-- Barra de Título, Buscador y Acción -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cuentas Bancarias, Billeteras y Tarjetas</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Administra tus fuentes de dinero, saldos disponibles y pasivos</p>
-            </div>
-            <button id="btn-modal-new-account" class="flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap self-stretch sm:self-auto justify-center">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Nueva Cuenta</span>
+            <button id="btn-quick-new-tx" title="Nuevo Movimiento"
+              class="flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all shadow-emerald-600/20 active:scale-95">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Nuevo Movimiento</span>
+            </button>
+
+            <!-- Botón Menú a la derecha (Spec 030) -->
+            <button id="btn-open-sidebar"
+              class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm transition-all text-xs font-semibold active:scale-95"
+              title="Abrir / Alternar Menú de Navegación">
+              <i data-lucide="menu" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+              <span>Menú</span>
             </button>
           </div>
-
-          <!-- Barra de Búsqueda Permanente (Spec 023) -->
-          <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <div class="relative flex-1">
-              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-              <input type="text" id="accounts-search-input" placeholder="Buscar por nombre, banco, tipo (efectivo, ahorro, crédito) o divisa (CLP, USD)..." class="w-full pl-9 pr-9 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
-              <button type="button" id="btn-clear-accounts-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded transition-colors" title="Limpiar búsqueda">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-            <span id="accounts-search-count-badge" class="hidden text-[11px] font-medium px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 whitespace-nowrap">
-              0 cuentas
-            </span>
-          </div>
         </div>
+      </header>
 
-        <!-- Contenedor de Estado Vacío por Búsqueda Sin Resultados (Spec 023) -->
-        <div id="accounts-empty-search" class="hidden bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-            <i data-lucide="search-x" class="w-6 h-6"></i>
-          </div>
-          <div class="space-y-1">
-            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">No se encontraron cuentas</h3>
-            <p id="accounts-empty-search-msg" class="text-xs text-slate-500 dark:text-slate-400">Ninguna cuenta financiera coincide con tu criterio de búsqueda.</p>
-          </div>
-          <button type="button" id="btn-reset-accounts-filter" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-all">
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Restablecer búsqueda</span>
-          </button>
-        </div>
+      <!-- Contenedor scrollable de vistas -->
+      <main
+        class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950 flex flex-col min-h-0 main-scroll-safe">
 
-        <!-- Cuadrícula Responsiva de Cuentas (Spec 029: 2 por fila en móvil) -->
-        <div id="accounts-grid" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
-          <!-- Render dinámico de cuentas -->
-        </div>
-      </section>
+        <!-- ==================================================== -->
+        <!-- VISTA 1: DASHBOARD PATRIMONIAL                       -->
+        <!-- ==================================================== -->
+        <section id="view-dashboard" class="space-y-6">
 
-      <!-- ==================================================== -->
-      <!-- VISTA ADICIONAL: DETALLE DE CUENTA & MOVIMIENTOS     -->
-      <!-- ==================================================== -->
-      <section id="view-account-detail" class="hidden space-y-5">
-        <!-- Se renderiza dinámicamente con la cuenta activa -->
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA: PLAN DE CUENTAS CONTABLE (CRUD)               -->
-      <!-- ==================================================== -->
-      <section id="view-chart-of-accounts" class="hidden space-y-5">
-        <!-- Se renderiza dinámicamente con la estructura contable -->
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA 3: MOVIMIENTOS / TRANSACCIONES                 -->
-      <!-- ==================================================== -->
-      <section id="view-transactions" class="hidden space-y-5">
-        
-        <!-- Barra de Filtros Multidimensionales y Acciones -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-          <div class="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
-            <!-- Buscador -->
-            <div class="relative flex-1">
-              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-              <input type="text" id="tx-search" placeholder="Buscar por concepto, proveedor o detalle..." class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <!-- Tarjetas de Métricas Clave de Finanzas Personales (Spec 028) -->
+          <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <!-- Métrica 1: Patrimonio Neto -->
+            <div
+              class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+              <div class="min-w-0 pr-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Patrimonio
+                  Neto Total</p>
+                <h3 id="dash-net-worth"
+                  class="text-base sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-white mt-0.5 sm:mt-1 tabular-nums truncate">
+                  $0</h3>
+                <p id="dash-assets-summary"
+                  class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Activos vs
+                  Deudas</p>
+              </div>
+              <div
+                class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                <i data-lucide="scale" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+              </div>
             </div>
 
-            <!-- Botones de Acción: Exportar CSV y Nuevo Movimiento -->
-            <div class="flex items-center gap-2 self-end md:self-auto">
-              <button id="btn-export-csv" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap" title="Descargar planilla CSV compatible con Excel">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                <span>Exportar CSV</span>
-              </button>
-              <button id="btn-modal-new-tx" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap active:scale-95">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>Nuevo Movimiento</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Selectores de Filtrado Avanzado y Ordenamiento (Spec 007 & Spec 059) -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
-            <!-- Filtro de Tipo -->
-            <div>
-              <select id="tx-type-filter" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="all">Todos los tipos</option>
-                <option value="expense">Solo Gastos (-)</option>
-                <option value="income">Solo Ingresos (+)</option>
-                <option value="transfer">Transferencias (↔)</option>
-              </select>
+            <!-- Métrica 2: Ingresos del Mes -->
+            <div
+              class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+              <div class="min-w-0 pr-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Ingresos del
+                  Mes</p>
+                <h3 id="dash-month-income"
+                  class="text-base sm:text-xl md:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1 tabular-nums truncate">
+                  $0</h3>
+                <p id="dash-income-count"
+                  class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Sueldos y
+                  honorarios</p>
+              </div>
+              <div
+                class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                <i data-lucide="arrow-down-left" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+              </div>
             </div>
 
-            <!-- Filtro de Cuenta -->
-            <div>
-              <select id="tx-account-filter" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="all">Todas las cuentas</option>
-              </select>
+            <!-- Métrica 3: Gastos del Mes -->
+            <div
+              class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+              <div class="min-w-0 pr-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Gastos del Mes
+                </p>
+                <h3 id="dash-month-expense"
+                  class="text-base sm:text-xl md:text-2xl font-bold text-rose-600 dark:text-rose-400 mt-0.5 sm:mt-1 tabular-nums truncate">
+                  $0</h3>
+                <p id="dash-expense-count"
+                  class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Gastos de vida
+                </p>
+              </div>
+              <div
+                class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
+                <i data-lucide="arrow-up-right" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+              </div>
             </div>
 
-            <!-- Filtro de Categoría -->
-            <div>
-              <select id="tx-category-filter" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="all">Todas las categorías</option>
-              </select>
-            </div>
-
-            <!-- Filtro de Rango de Fechas -->
-            <div>
-              <select id="tx-daterange-filter" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="all">Todo el historial</option>
-                <option value="current_month">Mes actual</option>
-                <option value="last_month">Mes anterior</option>
-                <option value="last_3_months">Últimos 3 meses</option>
-                <option value="custom">Rango personalizado...</option>
-              </select>
-            </div>
-
-            <!-- Ordenamiento Multicriterio de Movimientos (Spec 059 & Spec 060) -->
-            <div>
-              <select id="tx-sort-order" title="Organizar movimientos por fecha, proveedor, categoría, cuenta o monto" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
-                <optgroup label="Por Fecha">
-                  <option value="date:desc">Fecha: Más recientes ↓</option>
-                  <option value="date:asc">Fecha: Más antiguos ↑</option>
-                </optgroup>
-                <optgroup label="Por Proveedor">
-                  <option value="supplier:asc">Proveedor: A → Z</option>
-                  <option value="supplier:desc">Proveedor: Z → A</option>
-                </optgroup>
-                <optgroup label="Por Categoría">
-                  <option value="category:asc">Categoría: A → Z</option>
-                  <option value="category:desc">Categoría: Z → A</option>
-                </optgroup>
-                <optgroup label="Por Cuenta">
-                  <option value="account:asc">Cuenta: A → Z</option>
-                  <option value="account:desc">Cuenta: Z → A</option>
-                </optgroup>
-                <optgroup label="Por Monto">
-                  <option value="amount:desc">Monto: Mayor a menor ↓</option>
-                  <option value="amount:asc">Monto: Menor a mayor ↑</option>
-                </optgroup>
-              </select>
+            <!-- Métrica 4: Tasa de Ahorro -->
+            <div
+              class="bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+              <div class="min-w-0 pr-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Tasa de Ahorro
+                </p>
+                <h3 id="dash-savings-rate"
+                  class="text-base sm:text-xl md:text-2xl font-bold text-purple-600 dark:text-purple-400 mt-0.5 sm:mt-1 tabular-nums truncate">
+                  0%</h3>
+                <p id="dash-savings-amount"
+                  class="text-[10px] sm:text-xs text-slate-400 sm:text-slate-500 mt-0.5 sm:mt-1 truncate">Balance neto
+                  del mes</p>
+              </div>
+              <div
+                class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
+                <i data-lucide="piggy-bank" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+              </div>
             </div>
           </div>
 
-          <!-- Selector de Fechas Personalizadas (Condicional) -->
-          <div id="tx-custom-date-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800 hidden">
-            <div class="flex items-center gap-2">
-              <span class="text-slate-500 whitespace-nowrap text-[11px]">Desde:</span>
-              <input type="date" id="tx-date-start" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <!-- Banner de Alertas Presupuestarias Activas -->
+          <div id="dash-budget-alerts"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Estado de Presupuestos Mensuales</h2>
+              </div>
+              <button data-nav-view="budgets"
+                class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Ver
+                presupuestos &rarr;</button>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="text-slate-500 whitespace-nowrap text-[11px]">Hasta:</span>
-              <input type="date" id="tx-date-end" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div id="dash-budget-progress-list" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+              <!-- Dinámico -->
             </div>
           </div>
-        </div>
 
-        <!-- Tabla de Transacciones -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                  <th id="th-tx-sort-date" data-sort-field="date" class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap" title="Ordenar por fecha">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Fecha</span>
-                      <span id="tx-sort-date-indicator" data-sort-indicator="date" class="text-emerald-600 dark:text-emerald-400 font-bold">↓</span>
-                    </span>
-                  </th>
-                  <th class="py-3 px-4">Tipo</th>
-                  <th class="py-3 px-4">Concepto</th>
-                  <th id="th-tx-sort-supplier" data-sort-field="supplier" class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap" title="Ordenar por proveedor / beneficiario">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Proveedor / Beneficiario</span>
-                      <span data-sort-indicator="supplier" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                    </span>
-                  </th>
-                  <th id="th-tx-sort-category" data-sort-field="category" class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap" title="Ordenar por categoría">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Categoría</span>
-                      <span data-sort-indicator="category" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                    </span>
-                  </th>
-                  <th id="th-tx-sort-account" data-sort-field="account" class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap" title="Ordenar por cuenta">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Cuenta</span>
-                      <span data-sort-indicator="account" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                    </span>
-                  </th>
-                  <th id="th-tx-sort-amount" data-sort-field="amount" class="py-3 px-4 text-right cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap" title="Ordenar por monto">
-                    <span class="inline-flex items-center justify-end gap-1">
-                      <span>Monto</span>
-                      <span data-sort-indicator="amount" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                    </span>
-                  </th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="transactions-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+          <!-- Dos Columnas: Distribución de Gastos y Últimos Movimientos -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Desglose de Gastos por Categoría -->
+            <div
+              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="pie-chart" class="w-4 h-4 text-slate-500"></i>
+                  Distribución de Gastos
+                </h2>
+                <span class="text-xs text-slate-400">Mes Actual</span>
+              </div>
+              <div id="dash-category-distribution" class="space-y-3">
                 <!-- Dinámico -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA 4: PRESUPUESTOS & METAS                        -->
-      <!-- ==================================================== -->
-      <section id="view-budgets" class="hidden space-y-6">
-        
-        <!-- Presupuestos Mensuales -->
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Presupuestos por Categoría</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Semáforo de control de gasto mensual para no exceder tus límites</p>
+              </div>
             </div>
-            <button id="btn-modal-new-budget" class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>Nuevo Presupuesto</span>
+
+            <!-- Últimos Movimientos Registrados -->
+            <div
+              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
+                  Últimos Movimientos
+                </h2>
+                <button data-nav-view="transactions"
+                  class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline">Ver todos</button>
+              </div>
+              <div id="dash-recent-transactions" class="divide-y divide-slate-100 dark:divide-slate-800">
+                <!-- Dinámico -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA 2: CUENTAS & BILLETERAS                        -->
+        <!-- ==================================================== -->
+        <section id="view-accounts" class="hidden space-y-5">
+          <!-- Barra de Título, Buscador y Acción -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cuentas Bancarias, Billeteras y Tarjetas
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Administra tus fuentes de dinero, saldos
+                  disponibles y pasivos</p>
+              </div>
+              <button id="btn-modal-new-account"
+                class="flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap self-stretch sm:self-auto justify-center">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Nueva Cuenta</span>
+              </button>
+            </div>
+
+            <!-- Barra de Búsqueda Permanente (Spec 023) -->
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="accounts-search-input"
+                  placeholder="Buscar por nombre, banco, tipo (efectivo, ahorro, crédito) o divisa (CLP, USD)..."
+                  class="w-full pl-9 pr-9 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+                <button type="button" id="btn-clear-accounts-search"
+                  class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded transition-colors"
+                  title="Limpiar búsqueda">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <span id="accounts-search-count-badge"
+                class="hidden text-[11px] font-medium px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 whitespace-nowrap">
+                0 cuentas
+              </span>
+            </div>
+          </div>
+
+          <!-- Contenedor de Estado Vacío por Búsqueda Sin Resultados (Spec 023) -->
+          <div id="accounts-empty-search"
+            class="hidden bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
+            <div
+              class="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+              <i data-lucide="search-x" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">No se encontraron cuentas</h3>
+              <p id="accounts-empty-search-msg" class="text-xs text-slate-500 dark:text-slate-400">Ninguna cuenta
+                financiera coincide con tu criterio de búsqueda.</p>
+            </div>
+            <button type="button" id="btn-reset-accounts-filter"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-all">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Restablecer búsqueda</span>
             </button>
           </div>
 
-          <div id="budgets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Dinámico -->
+          <!-- Cuadrícula Responsiva de Cuentas (Spec 029: 2 por fila en móvil) -->
+          <div id="accounts-grid" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+            <!-- Render dinámico de cuentas -->
           </div>
-        </div>
+        </section>
 
-        <!-- Metas de Ahorro -->
-        <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Metas de Ahorro Personal</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Proyección y avance de tus fondos y objetivos financieros</p>
+        <!-- ==================================================== -->
+        <!-- VISTA ADICIONAL: DETALLE DE CUENTA & MOVIMIENTOS     -->
+        <!-- ==================================================== -->
+        <section id="view-account-detail" class="hidden space-y-5">
+          <!-- Se renderiza dinámicamente con la cuenta activa -->
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA: PLAN DE CUENTAS CONTABLE (CRUD)               -->
+        <!-- ==================================================== -->
+        <section id="view-chart-of-accounts" class="hidden space-y-5">
+          <!-- Se renderiza dinámicamente con la estructura contable -->
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA 3: MOVIMIENTOS / TRANSACCIONES                 -->
+        <!-- ==================================================== -->
+        <section id="view-transactions" class="hidden space-y-5">
+
+          <!-- Barra de Filtros Multidimensionales y Acciones -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
+              <!-- Buscador -->
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="tx-search" placeholder="Buscar por concepto, proveedor o detalle..."
+                  class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+
+              <!-- Botones de Acción: Exportar CSV y Nuevo Movimiento -->
+              <div class="flex items-center gap-2 self-end md:self-auto">
+                <button id="btn-export-csv"
+                  class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap"
+                  title="Descargar planilla CSV compatible con Excel">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Exportar CSV</span>
+                </button>
+                <button id="btn-modal-new-tx"
+                  class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap active:scale-95">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>Nuevo Movimiento</span>
+                </button>
+              </div>
             </div>
-            <button id="btn-modal-new-goal" class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>Nueva Meta</span>
-            </button>
+
+            <!-- Selectores de Filtrado Avanzado y Ordenamiento (Spec 007 & Spec 059) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+              <!-- Filtro de Tipo -->
+              <div>
+                <select id="tx-type-filter"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">Todos los tipos</option>
+                  <option value="expense">Solo Gastos (-)</option>
+                  <option value="income">Solo Ingresos (+)</option>
+                  <option value="transfer">Transferencias (↔)</option>
+                </select>
+              </div>
+
+              <!-- Filtro de Cuenta -->
+              <div>
+                <select id="tx-account-filter"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">Todas las cuentas</option>
+                </select>
+              </div>
+
+              <!-- Filtro de Categoría -->
+              <div>
+                <select id="tx-category-filter"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">Todas las categorías</option>
+                </select>
+              </div>
+
+              <!-- Filtro de Rango de Fechas -->
+              <div>
+                <select id="tx-daterange-filter"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">Todo el historial</option>
+                  <option value="current_month">Mes actual</option>
+                  <option value="last_month">Mes anterior</option>
+                  <option value="last_3_months">Últimos 3 meses</option>
+                  <option value="custom">Rango personalizado...</option>
+                </select>
+              </div>
+
+              <!-- Ordenamiento Multicriterio de Movimientos (Spec 059 & Spec 060) -->
+              <div>
+                <select id="tx-sort-order" title="Organizar movimientos por fecha, proveedor, categoría, cuenta o monto"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+                  <optgroup label="Por Fecha">
+                    <option value="date:desc">Fecha: Más recientes ↓</option>
+                    <option value="date:asc">Fecha: Más antiguos ↑</option>
+                  </optgroup>
+                  <optgroup label="Por Proveedor">
+                    <option value="supplier:asc">Proveedor: A → Z</option>
+                    <option value="supplier:desc">Proveedor: Z → A</option>
+                  </optgroup>
+                  <optgroup label="Por Categoría">
+                    <option value="category:asc">Categoría: A → Z</option>
+                    <option value="category:desc">Categoría: Z → A</option>
+                  </optgroup>
+                  <optgroup label="Por Cuenta">
+                    <option value="account:asc">Cuenta: A → Z</option>
+                    <option value="account:desc">Cuenta: Z → A</option>
+                  </optgroup>
+                  <optgroup label="Por Monto">
+                    <option value="amount:desc">Monto: Mayor a menor ↓</option>
+                    <option value="amount:asc">Monto: Menor a mayor ↑</option>
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+
+            <!-- Selector de Fechas Personalizadas (Condicional) -->
+            <div id="tx-custom-date-container"
+              class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800 hidden">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-500 whitespace-nowrap text-[11px]">Desde:</span>
+                <input type="date" id="tx-date-start"
+                  class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-slate-500 whitespace-nowrap text-[11px]">Hasta:</span>
+                <input type="date" id="tx-date-end"
+                  class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+            </div>
           </div>
 
-          <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Dinámico -->
+          <!-- Tabla de Transacciones -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                    <th id="th-tx-sort-date" data-sort-field="date"
+                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
+                      title="Ordenar por fecha">
+                      <span class="inline-flex items-center gap-1">
+                        <span>Fecha</span>
+                        <span id="tx-sort-date-indicator" data-sort-indicator="date"
+                          class="text-emerald-600 dark:text-emerald-400 font-bold">↓</span>
+                      </span>
+                    </th>
+                    <th class="py-3 px-4">Tipo</th>
+                    <th class="py-3 px-4">Concepto</th>
+                    <th id="th-tx-sort-supplier" data-sort-field="supplier"
+                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
+                      title="Ordenar por proveedor / beneficiario">
+                      <span class="inline-flex items-center gap-1">
+                        <span>Proveedor / Beneficiario</span>
+                        <span data-sort-indicator="supplier"
+                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+                      </span>
+                    </th>
+                    <th id="th-tx-sort-category" data-sort-field="category"
+                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
+                      title="Ordenar por categoría">
+                      <span class="inline-flex items-center gap-1">
+                        <span>Categoría</span>
+                        <span data-sort-indicator="category"
+                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+                      </span>
+                    </th>
+                    <th id="th-tx-sort-account" data-sort-field="account"
+                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
+                      title="Ordenar por cuenta">
+                      <span class="inline-flex items-center gap-1">
+                        <span>Cuenta</span>
+                        <span data-sort-indicator="account"
+                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+                      </span>
+                    </th>
+                    <th id="th-tx-sort-amount" data-sort-field="amount"
+                      class="py-3 px-4 text-right cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
+                      title="Ordenar por monto">
+                      <span class="inline-flex items-center justify-end gap-1">
+                        <span>Monto</span>
+                        <span data-sort-indicator="amount" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+                      </span>
+                    </th>
+                    <th class="py-3 px-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="transactions-table-body"
+                  class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                  <!-- Dinámico -->
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- ==================================================== -->
-      <!-- VISTA 5: BASE DE DATOS REAL & CONFIGURACIÓN          -->
-      <!-- ==================================================== -->
-      <section id="view-settings" class="hidden space-y-6">
-        
-        <!-- Licencia y Activación Personal (Spec 053) -->
-        <div id="settings-license-section" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+        <!-- ==================================================== -->
+        <!-- VISTA 4: PRESUPUESTOS & METAS                        -->
+        <!-- ==================================================== -->
+        <section id="view-budgets" class="hidden space-y-6">
+
+          <!-- Presupuestos Mensuales -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Presupuestos por Categoría</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Semáforo de control de gasto mensual para no
+                  exceder tus límites</p>
+              </div>
+              <button id="btn-modal-new-budget"
+                class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Nuevo Presupuesto</span>
+              </button>
+            </div>
+
+            <div id="budgets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Dinámico -->
+            </div>
+          </div>
+
+          <!-- Metas de Ahorro -->
+          <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Metas de Ahorro Personal</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Proyección y avance de tus fondos y objetivos
+                  financieros</p>
+              </div>
+              <button id="btn-modal-new-goal"
+                class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Nueva Meta</span>
+              </button>
+            </div>
+
+            <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Dinámico -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA 5: BASE DE DATOS REAL & CONFIGURACIÓN          -->
+        <!-- ==================================================== -->
+        <section id="view-settings" class="hidden space-y-6">
+
+          <!-- Licencia y Activación Personal (Spec 053) -->
+          <div id="settings-license-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Licencia y Activación Personal</h2>
+                    <span id="settings-license-badge"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+                      Cargando...
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Modelo 100% offline vinculado al identificador
+                    de tu dispositivo</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <a id="btn-settings-license-whatsapp" href="https://wa.me/56933395447" target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  <span>Contacto WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div
+                class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <span class="font-bold text-slate-700 dark:text-slate-300 block">Tu Código de Solicitud de
+                  Dispositivo:</span>
+                <div
+                  class="flex items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <span id="settings-license-req"
+                    class="font-mono text-emerald-600 dark:text-emerald-400 select-all font-semibold truncate flex-1">REQ|dev_...|correo</span>
+                  <button type="button" id="btn-settings-copy-req"
+                    class="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    title="Copiar código">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Envía este código por WhatsApp (+56 9 3339
+                  5447) para recibir tu token de activación personal.</p>
+              </div>
+
+              <div
+                class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <span class="font-bold text-slate-700 dark:text-slate-300 block">Activar / Renovar Licencia:</span>
+                <form id="form-settings-activate-license" class="space-y-2">
+                  <input type="text" id="settings-token-input" placeholder="Pega aquí el Token de Activación..."
+                    class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="submit" id="btn-settings-submit-token"
+                    class="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95">
+                    <i data-lucide="key" class="w-3.5 h-3.5"></i>
+                    <span>Validar y Activar Token</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Base de Datos en la Nube (Spec 045) -->
+          <div id="settings-cloud-db-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <i data-lucide="flame" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Base de Datos en la Nube (Firebase
+                      Cloud Firestore)</h2>
+                    <span id="settings-cloud-db-badge"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                      Firebase Activo
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Aloja y sincroniza tus cuentas, movimientos y
+                    archivos de respaldo en Firestore</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-nav-view="cloud-db" id="btn-settings-open-cloud-db"
+                  class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="flame" class="w-4 h-4"></i>
+                  <span>Abrir Base de Datos en la Nube</span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <p>Conexión segura multi-dispositivo, sincronización automática y respaldos completos en la nube.</p>
+              <button type="button" data-nav-view="cloud-db"
+                class="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400 hover:underline">
+                <span>Gestionar conexión y sincronización</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Catálogo Maestro: Plan de Cuentas Contable Personal (Spec 043) -->
+          <div id="settings-plan-accounts-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                  <i data-lucide="folder-tree" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Plan de Cuentas Contable Personal</h2>
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
+                      Catálogo Contable · CRUD
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Catálogo maestro estructurado: Activos, Pasivos,
+                    Patrimonio, Ingresos y Gastos con subcuentas personalizadas</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-nav-view="chart-of-accounts" id="btn-settings-open-chart"
+                  class="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="folder-tree" class="w-4 h-4"></i>
+                  <span>Abrir Plan de Cuentas</span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <p>Estructura contable clasificada según normativa chilena (IFRS Pymes) con creación de subcuentas
+                personalizadas.</p>
+              <button type="button" data-nav-view="chart-of-accounts"
+                class="inline-flex items-center gap-1.5 font-semibold text-teal-600 dark:text-teal-400 hover:underline">
+                <span>Gestionar catálogo contable</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Gestión de Monedas y Tasas de Cambio (Spec 018 & Spec 044) -->
+          <div id="settings-currencies-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <i data-lucide="coins" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Monedas Soportadas y Tasas de Cambio
+                    </h2>
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+                      Base: CLP ($1.00)
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Administra las divisas y sus tipos de cambio de
+                    referencia respecto al Peso Chileno (CLP)</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-nav-view="currencies" id="btn-settings-open-currencies"
+                  class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="coins" class="w-4 h-4"></i>
+                  <span>Abrir Gestión de Monedas</span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <p>Configura las tasas de cambio de monedas extranjeras y criptomonedas (BTC) para el cálculo de tu
+                patrimonio neto.</p>
+              <button type="button" data-nav-view="currencies"
+                class="inline-flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                <span>Gestionar divisas y tipos de cambio</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Directorio de Proveedores / Beneficiarios (Spec 039 & Spec 044) -->
+          <div id="settings-suppliers-section"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="store" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Directorio de Proveedores /
+                      Beneficiarios</h2>
+                    <span id="suppliers-count-badge"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                      Archivo Maestro
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Archivo maestro de comercios y beneficiarios
+                    habituales para autocompletar tus movimientos</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-nav-view="suppliers" id="btn-settings-open-suppliers"
+                  class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="store" class="w-4 h-4"></i>
+                  <span>Abrir Directorio de Proveedores</span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <p>Directorio unificado y deduplicado de comercios para autocompletar categorías y medios de pago en tus
+                gastos.</p>
+              <button type="button" data-nav-view="suppliers"
+                class="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                <span>Gestionar comercios y beneficiarios</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Reconocimiento Facial & Biometría (Spec 040) -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                  <i data-lucide="scan-face" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Reconocimiento Facial & Biometría</h2>
+                    <span id="settings-face-auth-badge"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      No configurado
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Accede instantáneamente con Face ID, Windows
+                    Hello o reconocimiento facial por cámara</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-settings-setup-face-auth"
+                  class="px-3.5 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                  <i data-lucide="scan-face" class="w-4 h-4"></i>
+                  <span id="btn-settings-face-auth-label">Habilitar Reconocimiento Facial</span>
+                </button>
+              </div>
+            </div>
+            <div id="settings-face-auth-info" class="text-xs text-slate-600 dark:text-slate-400 space-y-1">
+              <p>Al habilitar el Reconocimiento Facial, podrás iniciar sesión con un solo toque desde la pantalla de
+                bienvenida utilizando la cámara de tu dispositivo o el sensor biométrico del sistema.</p>
+            </div>
+          </div>
+
+          <!-- Respaldo y Portabilidad -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div
+                class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <i data-lucide="shield-check" class="w-5 h-5"></i>
               </div>
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Licencia y Activación Personal</h2>
-                  <span id="settings-license-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-                    Cargando...
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Modelo 100% offline vinculado al identificador de tu dispositivo</p>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">Respaldo y Portabilidad de Datos</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Tus datos te pertenecen: expórtalos en formato
+                  JSON o restáuralos en cualquier dispositivo</p>
               </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <a id="btn-settings-license-whatsapp" href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="message-circle" class="w-4 h-4"></i>
-                <span>Contacto WhatsApp</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
-              <span class="font-bold text-slate-700 dark:text-slate-300 block">Tu Código de Solicitud de Dispositivo:</span>
-              <div class="flex items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
-                <span id="settings-license-req" class="font-mono text-emerald-600 dark:text-emerald-400 select-all font-semibold truncate flex-1">REQ|dev_...|correo</span>
-                <button type="button" id="btn-settings-copy-req" class="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Copiar código">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Envía este código por WhatsApp (+56 9 3339 5447) para recibir tu token de activación personal.</p>
             </div>
 
-            <div class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
-              <span class="font-bold text-slate-700 dark:text-slate-300 block">Activar / Renovar Licencia:</span>
-              <form id="form-settings-activate-license" class="space-y-2">
-                <input type="text" id="settings-token-input" placeholder="Pega aquí el Token de Activación..." class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button type="submit" id="btn-settings-submit-token" class="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95">
-                  <i data-lucide="key" class="w-3.5 h-3.5"></i>
-                  <span>Validar y Activar Token</span>
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <button id="btn-settings-export"
+                class="px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-semibold flex items-center gap-2 transition-all">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Descargar Copia JSON</span>
+              </button>
 
-        <!-- Base de Datos en la Nube (Spec 045) -->
-        <div id="settings-cloud-db-section" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <i data-lucide="flame" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Base de Datos en la Nube (Firebase Cloud Firestore)</h2>
-                  <span id="settings-cloud-db-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
-                    Firebase Activo
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Aloja y sincroniza tus cuentas, movimientos y archivos de respaldo en Firestore</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" data-nav-view="cloud-db" id="btn-settings-open-cloud-db" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="flame" class="w-4 h-4"></i>
-                <span>Abrir Base de Datos en la Nube</span>
+              <label
+                class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer transition-all">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Restaurar Copia JSON</span>
+                <input type="file" id="input-import-json" accept=".json" class="hidden">
+              </label>
+
+              <button id="btn-settings-reset"
+                class="px-4 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold flex items-center gap-2 transition-all ml-auto">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Borrar y Cargar Demo</span>
               </button>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
-            <p>Conexión segura multi-dispositivo, sincronización automática y respaldos completos en la nube.</p>
-            <button type="button" data-nav-view="cloud-db" class="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400 hover:underline">
-              <span>Gestionar conexión y sincronización</span>
-              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        </div>
 
-        <!-- Catálogo Maestro: Plan de Cuentas Contable Personal (Spec 043) -->
-        <div id="settings-plan-accounts-section" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA: GESTIÓN DE MONEDAS Y TASAS DE CAMBIO (SPEC 044)-->
+        <!-- ==================================================== -->
+        <section id="view-currencies" class="hidden space-y-5">
+          <!-- Barra de Herramientas y Acciones -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-                <i data-lucide="folder-tree" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Plan de Cuentas Contable Personal</h2>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
-                    Catálogo Contable · CRUD
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Catálogo maestro estructurado: Activos, Pasivos, Patrimonio, Ingresos y Gastos con subcuentas personalizadas</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" data-nav-view="chart-of-accounts" id="btn-settings-open-chart" class="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="folder-tree" class="w-4 h-4"></i>
-                <span>Abrir Plan de Cuentas</span>
+              <button type="button" data-nav-view="settings"
+                class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95"
+                title="Regresar a Configuración">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Volver a Configuración</span>
               </button>
-            </div>
-          </div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
-            <p>Estructura contable clasificada según normativa chilena (IFRS Pymes) con creación de subcuentas personalizadas.</p>
-            <button type="button" data-nav-view="chart-of-accounts" class="inline-flex items-center gap-1.5 font-semibold text-teal-600 dark:text-teal-400 hover:underline">
-              <span>Gestionar catálogo contable</span>
-              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        </div>
-
-        <!-- Gestión de Monedas y Tasas de Cambio (Spec 018 & Spec 044) -->
-        <div id="settings-currencies-section" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <i data-lucide="coins" class="w-5 h-5"></i>
-              </div>
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Monedas Soportadas y Tasas de Cambio</h2>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Monedas Soportadas y Tasas de Cambio</span>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
                     Base: CLP ($1.00)
                   </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Administra las divisas y sus tipos de cambio de referencia respecto al Peso Chileno (CLP)</p>
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Tipos de cambio respecto al Peso Chileno (CLP)
+                  para cálculo consolidado de patrimonio</p>
               </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" data-nav-view="currencies" id="btn-settings-open-currencies" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="coins" class="w-4 h-4"></i>
-                <span>Abrir Gestión de Monedas</span>
+            <div>
+              <button type="button" id="btn-settings-new-currency"
+                class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Nueva Moneda</span>
               </button>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
-            <p>Configura las tasas de cambio de monedas extranjeras y criptomonedas (BTC) para el cálculo de tu patrimonio neto.</p>
-            <button type="button" data-nav-view="currencies" class="inline-flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-              <span>Gestionar divisas y tipos de cambio</span>
-              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        </div>
 
-        <!-- Directorio de Proveedores / Beneficiarios (Spec 039 & Spec 044) -->
-        <div id="settings-suppliers-section" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <!-- Tabla de Monedas -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                    <th class="py-3 px-4 w-28">Código</th>
+                    <th class="py-3 px-4">Moneda</th>
+                    <th class="py-3 px-4 w-24">Símbolo</th>
+                    <th class="py-3 px-4 text-right w-48">Tasa respecto a CLP</th>
+                    <th class="py-3 px-4 text-center w-36">Tipo</th>
+                    <th class="py-3 px-4 text-right w-28">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="settings-currencies-table-body"
+                  class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                  <!-- Generado dinámicamente -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA: DIRECTORIO DE PROVEEDORES / BENEFICIARIOS (SPEC 044)-->
+        <!-- ==================================================== -->
+        <section id="view-suppliers" class="hidden space-y-5">
+          <!-- Barra de Herramientas y Acciones -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <i data-lucide="store" class="w-5 h-5"></i>
-              </div>
+              <button type="button" data-nav-view="settings"
+                class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95"
+                title="Regresar a Configuración">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Volver a Configuración</span>
+              </button>
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Directorio de Proveedores / Beneficiarios</h2>
-                  <span id="suppliers-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                    Archivo Maestro
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Directorio de Proveedores / Beneficiarios</span>
+                  <span id="suppliers-count-badge"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                    0 proveedores
                   </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Archivo maestro de comercios y beneficiarios habituales para autocompletar tus movimientos</p>
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Archivo maestro de comercios para
+                  autocompletar categorías y medios de pago</p>
               </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" data-nav-view="suppliers" id="btn-settings-open-suppliers" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="store" class="w-4 h-4"></i>
-                <span>Abrir Directorio de Proveedores</span>
+            <div>
+              <button type="button" id="btn-settings-new-supplier"
+                class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Nuevo Proveedor</span>
               </button>
             </div>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
-            <p>Directorio unificado y deduplicado de comercios para autocompletar categorías y medios de pago en tus gastos.</p>
-            <button type="button" data-nav-view="suppliers" class="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-              <span>Gestionar comercios y beneficiarios</span>
-              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        </div>
 
-        <!-- Reconocimiento Facial & Biometría (Spec 040) -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <!-- Tabla de Proveedores -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr
+                    class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                    <th class="py-3 px-4">Nombre / Razón Comercial</th>
+                    <th class="py-3 px-4">Categoría Habitual</th>
+                    <th class="py-3 px-4">Medio de Pago Habitual</th>
+                    <th class="py-3 px-4 text-right w-28">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="settings-suppliers-table-body"
+                  class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                  <!-- Generado dinámicamente -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA: BASE DE DATOS EN LA NUBE (SPEC 045)          -->
+        <!-- ==================================================== -->
+        <section id="view-cloud-db" class="hidden space-y-5">
+          <!-- Barra de Navegación y Retorno a Configuración -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                <i data-lucide="scan-face" class="w-5 h-5"></i>
-              </div>
+              <button type="button" data-nav-view="settings" id="btn-back-to-settings-from-cloud-db"
+                class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95"
+                title="Regresar a Configuración">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span>Volver a Configuración</span>
+              </button>
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Reconocimiento Facial & Biometría</h2>
-                  <span id="settings-face-auth-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    No configurado
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Base de Datos en la Nube (Firebase Cloud Firestore)</span>
+                  <span id="firebase-status-badge"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                    Firebase Activo
                   </span>
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Accede instantáneamente con Face ID, Windows Hello o reconocimiento facial por cámara</p>
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Aloja y sincroniza tus cuentas, movimientos y
+                  archivos de respaldo en Firestore</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" id="btn-settings-setup-face-auth" class="px-3.5 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-                <i data-lucide="scan-face" class="w-4 h-4"></i>
-                <span id="btn-settings-face-auth-label">Habilitar Reconocimiento Facial</span>
-              </button>
-            </div>
-          </div>
-          <div id="settings-face-auth-info" class="text-xs text-slate-600 dark:text-slate-400 space-y-1">
-            <p>Al habilitar el Reconocimiento Facial, podrás iniciar sesión con un solo toque desde la pantalla de bienvenida utilizando la cámara de tu dispositivo o el sensor biométrico del sistema.</p>
-          </div>
-        </div>
-
-        <!-- Respaldo y Portabilidad -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Respaldo y Portabilidad de Datos</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Tus datos te pertenecen: expórtalos en formato JSON o restáuralos en cualquier dispositivo</p>
+              <span class="text-[11px] text-slate-400 font-mono">Proyecto: mi-propia-contabilidad</span>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 text-xs">
-            <button id="btn-settings-export" class="px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-semibold flex items-center gap-2 transition-all">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Descargar Copia JSON</span>
-            </button>
-            
-            <label class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer transition-all">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Restaurar Copia JSON</span>
-              <input type="file" id="input-import-json" accept=".json" class="hidden">
-            </label>
-
-            <button id="btn-settings-reset" class="px-4 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold flex items-center gap-2 transition-all ml-auto">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Borrar y Cargar Demo</span>
-            </button>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA: GESTIÓN DE MONEDAS Y TASAS DE CAMBIO (SPEC 044)-->
-      <!-- ==================================================== -->
-      <section id="view-currencies" class="hidden space-y-5">
-        <!-- Barra de Herramientas y Acciones -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div class="flex items-center gap-3">
-            <button type="button" data-nav-view="settings" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95" title="Regresar a Configuración">
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
-              <span>Volver a Configuración</span>
-            </button>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Monedas Soportadas y Tasas de Cambio</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-                  Base: CLP ($1.00)
-                </span>
-              </h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Tipos de cambio respecto al Peso Chileno (CLP) para cálculo consolidado de patrimonio</p>
-            </div>
-          </div>
-          <div>
-            <button type="button" id="btn-settings-new-currency" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Nueva Moneda</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Tabla de Monedas -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                  <th class="py-3 px-4 w-28">Código</th>
-                  <th class="py-3 px-4">Moneda</th>
-                  <th class="py-3 px-4 w-24">Símbolo</th>
-                  <th class="py-3 px-4 text-right w-48">Tasa respecto a CLP</th>
-                  <th class="py-3 px-4 text-center w-36">Tipo</th>
-                  <th class="py-3 px-4 text-right w-28">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="settings-currencies-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                <!-- Generado dinámicamente -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA: DIRECTORIO DE PROVEEDORES / BENEFICIARIOS (SPEC 044)-->
-      <!-- ==================================================== -->
-      <section id="view-suppliers" class="hidden space-y-5">
-        <!-- Barra de Herramientas y Acciones -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div class="flex items-center gap-3">
-            <button type="button" data-nav-view="settings" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95" title="Regresar a Configuración">
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
-              <span>Volver a Configuración</span>
-            </button>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Directorio de Proveedores / Beneficiarios</span>
-                <span id="suppliers-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                  0 proveedores
-                </span>
-              </h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Archivo maestro de comercios para autocompletar categorías y medios de pago</p>
-            </div>
-          </div>
-          <div>
-            <button type="button" id="btn-settings-new-supplier" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Nuevo Proveedor</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Tabla de Proveedores -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                  <th class="py-3 px-4">Nombre / Razón Comercial</th>
-                  <th class="py-3 px-4">Categoría Habitual</th>
-                  <th class="py-3 px-4">Medio de Pago Habitual</th>
-                  <th class="py-3 px-4 text-right w-28">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="settings-suppliers-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                <!-- Generado dinámicamente -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA: BASE DE DATOS EN LA NUBE (SPEC 045)          -->
-      <!-- ==================================================== -->
-      <section id="view-cloud-db" class="hidden space-y-5">
-        <!-- Barra de Navegación y Retorno a Configuración -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div class="flex items-center gap-3">
-            <button type="button" data-nav-view="settings" id="btn-back-to-settings-from-cloud-db" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap active:scale-95" title="Regresar a Configuración">
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
-              <span>Volver a Configuración</span>
-            </button>
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Base de Datos en la Nube (Firebase Cloud Firestore)</span>
-                <span id="firebase-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
-                  Firebase Activo
-                </span>
-              </h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Aloja y sincroniza tus cuentas, movimientos y archivos de respaldo en Firestore</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] text-slate-400 font-mono">Proyecto: mi-propia-contabilidad</span>
-          </div>
-        </div>
-
-        <!-- Formulario de Configuración y Operaciones de Firebase -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div class="space-y-1.5">
-              <label class="font-semibold text-slate-700 dark:text-slate-300">Firebase Project ID *</label>
-              <input type="text" id="firebase-project-id" value="mi-propia-contabilidad" placeholder="mi-propia-contabilidad" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="font-semibold text-slate-700 dark:text-slate-300">Firebase Web API Key *</label>
-              <input type="password" id="firebase-api-key" value="AIzaSyCjcppkAHLLNTZRomuGqz_Q96nMdnEnqtU" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="font-semibold text-slate-700 dark:text-slate-300">Auth Domain</label>
-              <input type="text" id="firebase-auth-domain" value="mi-propia-contabilidad.firebaseapp.com" placeholder="mi-propia-contabilidad.firebaseapp.com" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="font-semibold text-slate-700 dark:text-slate-300">Storage Bucket</label>
-              <input type="text" id="firebase-storage-bucket" value="mi-propia-contabilidad.firebasestorage.app" placeholder="mi-propia-contabilidad.firebasestorage.app" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2.5 pt-2">
-            <button id="btn-save-firebase" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-              <i data-lucide="save" class="w-3.5 h-3.5"></i>
-              <span>Guardar Configuración Firebase</span>
-            </button>
-            <button id="btn-test-firebase" class="px-4 py-2 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold text-xs transition-all flex items-center gap-2">
-              <i data-lucide="activity" class="w-3.5 h-3.5"></i>
-              <span>Probar Conexión Firestore</span>
-            </button>
-            <button id="btn-firebase-backup" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
-              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
-              <span>Subir Copia de Respaldo a Firebase</span>
-            </button>
-            <button id="btn-firebase-sync" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-all flex items-center gap-2">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Sincronizar Datos</span>
-            </button>
-            <button id="btn-firebase-force-pull" title="Descargar la copia completa de la nube y sobrescribir los datos locales para resolver inconsistencias entre dispositivos" class="px-4 py-2 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 font-semibold text-xs transition-all flex items-center gap-2 active:scale-95">
-              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
-              <span>Forzar Descarga de la Nube</span>
-            </button>
-          </div>
-
-          <!-- Mensaje de feedback de conexión Firestore -->
-          <div id="firebase-connection-feedback" class="hidden p-3 rounded-lg text-xs"></div>
-        </div>
-      </section>
-
-      <!-- ==================================================== -->
-      <!-- VISTA: REPORTES CONTABLES Y FINANCIEROS (SPEC 020)   -->
-      <!-- ==================================================== -->
-      <section id="view-reports" class="hidden space-y-6">
-        
-        <!-- Barra de Herramientas y Filtros de Reportes (no-print) -->
-        <div id="reports-toolbar" class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 no-print">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            
-            <!-- Selector de Tipo de Reporte (Tabs Segmentadas) -->
-            <div class="inline-flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold self-start">
-              <button type="button" id="tab-report-balance" data-report-tab="balance" class="px-4 py-2 rounded-lg transition-all shadow-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white flex items-center gap-2">
-                <i data-lucide="scale" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                <span>Balance General Clasificado</span>
-              </button>
-              <button type="button" id="tab-report-income" data-report-tab="income_statement" class="px-4 py-2 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-2">
-                <i data-lucide="trending-up" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
-                <span>Ganancias y Pérdidas</span>
-              </button>
-            </div>
-
-            <!-- Botones de Acción: Imprimir / PDF y Exportar CSV -->
-            <div class="flex items-center gap-2 self-end lg:self-auto">
-              <button type="button" id="btn-export-report-csv" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap" title="Descargar reporte en planilla CSV con soporte Excel y tildes">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-                <span>Exportar CSV</span>
-              </button>
-              <button type="button" id="btn-print-report" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap active:scale-95" title="Imprimir reporte formal o guardar como PDF">
-                <i data-lucide="printer" class="w-4 h-4"></i>
-                <span>Imprimir / Guardar PDF</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Selector de Período Contable y Fechas de Corte -->
-          <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-slate-500 dark:text-slate-400 font-medium">Período Contable:</span>
-              <button type="button" id="btn-period-month" class="px-3 py-1.5 rounded-lg border border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold transition-all">
-                Mes Actual
-              </button>
-              <button type="button" id="btn-period-year" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-medium transition-all">
-                Año Comercial Completo
-              </button>
-              <button type="button" id="btn-period-custom" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-medium transition-all">
-                Personalizado
-              </button>
-            </div>
-
-            <!-- Inputs de rango de fecha para modo personalizado -->
-            <div id="reports-date-inputs" class="flex items-center gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="text-slate-400 text-[11px]">Desde:</span>
-                <input type="date" id="report-input-start-date" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs">
+          <!-- Formulario de Configuración y Operaciones de Firebase -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div class="space-y-1.5">
+                <label class="font-semibold text-slate-700 dark:text-slate-300">Firebase Project ID *</label>
+                <input type="text" id="firebase-project-id" value="mi-propia-contabilidad"
+                  placeholder="mi-propia-contabilidad"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
-              <div class="flex items-center gap-1.5">
-                <span class="text-slate-400 text-[11px]">Hasta:</span>
-                <input type="date" id="report-input-end-date" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs">
+
+              <div class="space-y-1.5">
+                <label class="font-semibold text-slate-700 dark:text-slate-300">Firebase Web API Key *</label>
+                <input type="password" id="firebase-api-key" value="AIzaSyCjcppkAHLLNTZRomuGqz_Q96nMdnEnqtU"
+                  placeholder="AIzaSy..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
-              <button type="button" id="btn-apply-report-dates" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700 dark:hover:bg-slate-600 font-semibold transition-all">
-                Aplicar
+
+              <div class="space-y-1.5">
+                <label class="font-semibold text-slate-700 dark:text-slate-300">Auth Domain</label>
+                <input type="text" id="firebase-auth-domain" value="mi-propia-contabilidad.firebaseapp.com"
+                  placeholder="mi-propia-contabilidad.firebaseapp.com"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="font-semibold text-slate-700 dark:text-slate-300">Storage Bucket</label>
+                <input type="text" id="firebase-storage-bucket" value="mi-propia-contabilidad.firebasestorage.app"
+                  placeholder="mi-propia-contabilidad.firebasestorage.app"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-2">
+              <button id="btn-save-firebase"
+                class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Guardar Configuración Firebase</span>
+              </button>
+              <button id="btn-test-firebase"
+                class="px-4 py-2 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold text-xs transition-all flex items-center gap-2">
+                <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                <span>Probar Conexión Firestore</span>
+              </button>
+              <button id="btn-firebase-backup"
+                class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs shadow-sm transition-all flex items-center gap-2 active:scale-95">
+                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                <span>Subir Copia de Respaldo a Firebase</span>
+              </button>
+              <button id="btn-firebase-sync"
+                class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-all flex items-center gap-2">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Sincronizar Datos</span>
+              </button>
+              <button id="btn-firebase-force-pull"
+                title="Descargar la copia completa de la nube y sobrescribir los datos locales para resolver inconsistencias entre dispositivos"
+                class="px-4 py-2 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 font-semibold text-xs transition-all flex items-center gap-2 active:scale-95">
+                <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                <span>Forzar Descarga de la Nube</span>
               </button>
             </div>
+
+            <!-- Mensaje de feedback de conexión Firestore -->
+            <div id="firebase-connection-feedback" class="hidden p-3 rounded-lg text-xs"></div>
           </div>
-        </div>
+        </section>
 
-        <!-- Contenedor Dinámico del Informe Financiero -->
-        <div id="report-content-container">
-          <!-- Se inyecta dinámicamente con plantilla de hoja contable formal -->
-        </div>
+        <!-- ==================================================== -->
+        <!-- VISTA: REPORTES CONTABLES Y FINANCIEROS (SPEC 020)   -->
+        <!-- ==================================================== -->
+        <section id="view-reports" class="hidden space-y-6">
 
-      </section>
+          <!-- Barra de Herramientas y Filtros de Reportes (no-print) -->
+          <div id="reports-toolbar"
+            class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 no-print">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
 
-    </main>
+              <!-- Selector de Tipo de Reporte (Tabs Segmentadas) -->
+              <div
+                class="inline-flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold self-start">
+                <button type="button" id="tab-report-balance" data-report-tab="balance"
+                  class="px-4 py-2 rounded-lg transition-all shadow-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="scale" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Balance General Clasificado</span>
+                </button>
+                <button type="button" id="tab-report-income" data-report-tab="income_statement"
+                  class="px-4 py-2 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-2">
+                  <i data-lucide="trending-up" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                  <span>Ganancias y Pérdidas</span>
+                </button>
+              </div>
 
-    <!-- Footer Global Fijo de la Aplicación (Spec 027, Spec 028, Spec 031 & Spec 054) -->
-    <footer id="app-footer" class="mt-auto py-2 sm:py-2.5 px-3 sm:px-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1 flex-shrink-0 footer-safe z-10">
-      <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs">
-        <span><strong class="font-semibold text-slate-700 dark:text-slate-300">Análisis y Diseño:</strong> Andres Aguiar</span>
-        <span class="text-slate-300 dark:text-slate-700">•</span>
-        <span><strong class="font-semibold text-slate-700 dark:text-slate-300">Versión:</strong> V1.0 — Santiago de Chile</span>
-        <span class="text-slate-300 dark:text-slate-700">•</span>
-        <span><strong class="font-semibold text-slate-700 dark:text-slate-300">WhatsApp:</strong> <a href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors">+56933395447</a></span>
-      </p>
-    </footer>
-  </div>
+              <!-- Botones de Acción: Imprimir / PDF y Exportar CSV -->
+              <div class="flex items-center gap-2 self-end lg:self-auto">
+                <button type="button" id="btn-export-report-csv"
+                  class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 shadow-sm transition-all whitespace-nowrap"
+                  title="Descargar reporte en planilla CSV con soporte Excel y tildes">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Exportar CSV</span>
+                </button>
+                <button type="button" id="btn-print-report"
+                  class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all whitespace-nowrap active:scale-95"
+                  title="Imprimir reporte formal o guardar como PDF">
+                  <i data-lucide="printer" class="w-4 h-4"></i>
+                  <span>Imprimir / Guardar PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Selector de Período Contable y Fechas de Corte -->
+            <div
+              class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-500 dark:text-slate-400 font-medium">Período Contable:</span>
+                <button type="button" id="btn-period-month"
+                  class="px-3 py-1.5 rounded-lg border border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700 font-semibold transition-all">
+                  Mes Actual
+                </button>
+                <button type="button" id="btn-period-year"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-medium transition-all">
+                  Año Comercial Completo
+                </button>
+                <button type="button" id="btn-period-custom"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-medium transition-all">
+                  Personalizado
+                </button>
+              </div>
+
+              <!-- Inputs de rango de fecha para modo personalizado -->
+              <div id="reports-date-inputs" class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-slate-400 text-[11px]">Desde:</span>
+                  <input type="date" id="report-input-start-date"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs">
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-slate-400 text-[11px]">Hasta:</span>
+                  <input type="date" id="report-input-end-date"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 text-xs">
+                </div>
+                <button type="button" id="btn-apply-report-dates"
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700 dark:hover:bg-slate-600 font-semibold transition-all">
+                  Aplicar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contenedor Dinámico del Informe Financiero -->
+          <div id="report-content-container">
+            <!-- Se inyecta dinámicamente con plantilla de hoja contable formal -->
+          </div>
+
+        </section>
+
+      </main>
+
+      <!-- Footer Global Fijo de la Aplicación (Spec 027, Spec 028, Spec 031 & Spec 054) -->
+      <footer id="app-footer"
+        class="mt-auto py-2 sm:py-2.5 px-3 sm:px-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1 flex-shrink-0 footer-safe z-10">
+        <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs">
+          <span><strong class="font-semibold text-slate-700 dark:text-slate-300">Análisis y Diseño:</strong> Andres
+            Aguiar</span>
+          <span class="text-slate-300 dark:text-slate-700">•</span>
+          <span><strong class="font-semibold text-slate-700 dark:text-slate-300">Versión:</strong> V1.0 — Santiago de
+            Chile</span>
+          <span class="text-slate-300 dark:text-slate-700">•</span>
+          <span><strong class="font-semibold text-slate-700 dark:text-slate-300">WhatsApp:</strong> <a
+              href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer"
+              class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors">+56933395447</a></span>
+        </p>
+      </footer>
+    </div>
   </div> <!-- Fin #app-container (Acceso Exclusivo Protegido) -->
 
   <!-- ======================================================== -->
   <!-- MODAL GENÉRICO DE ACCIÓN                                 -->
   <!-- ======================================================== -->
-  <dialog id="app-modal" class="rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full mx-auto">
+  <dialog id="app-modal"
+    class="rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full mx-auto">
     <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
       <h3 id="modal-title" class="font-bold text-sm text-slate-900 dark:text-white">Título del Modal</h3>
       <button id="modal-close-btn" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
@@ -1280,33 +1540,45 @@
   <!-- ======================================================== -->
   <!-- MODAL VISOR DE COMPROBANTES PDF (SPEC 047 & SPEC 057)      -->
   <!-- ======================================================== -->
-  <dialog id="modal-pdf-viewer" class="hidden rounded-2xl p-0 bg-slate-900 text-white shadow-2xl border border-slate-700 max-w-4xl w-[96vw] h-[92vh] mx-auto overflow-hidden backdrop:bg-slate-950/80">
+  <dialog id="modal-pdf-viewer"
+    class="hidden rounded-2xl p-0 bg-slate-900 text-white shadow-2xl border border-slate-700 max-w-4xl w-[96vw] h-[92vh] mx-auto overflow-hidden backdrop:bg-slate-950/80">
     <div class="flex flex-col w-full h-full overflow-hidden">
       <!-- Cabecera Superior Fija con Botón de Retorno para Móvil e iPhone -->
-      <header class="bg-slate-800/95 border-b border-slate-700/80 px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0 z-10 min-h-[52px]">
+      <header
+        class="bg-slate-800/95 border-b border-slate-700/80 px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0 z-10 min-h-[52px]">
         <div class="flex items-center gap-2.5 min-w-0">
-          <button type="button" id="btn-close-pdf-modal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs transition-all shadow-sm flex-shrink-0 min-h-[40px] touch-manipulation" title="Volver a la App">
+          <button type="button" id="btn-close-pdf-modal"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs transition-all shadow-sm flex-shrink-0 min-h-[40px] touch-manipulation"
+            title="Volver a la App">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>Volver</span>
           </button>
           <div class="flex items-center gap-2 min-w-0">
             <i data-lucide="file-text" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i>
-            <span id="pdf-modal-filename" class="font-bold text-xs truncate max-w-[140px] sm:max-w-xs md:max-w-md text-slate-100" title="comprobante.pdf">
+            <span id="pdf-modal-filename"
+              class="font-bold text-xs truncate max-w-[140px] sm:max-w-xs md:max-w-md text-slate-100"
+              title="comprobante.pdf">
               comprobante.pdf
             </span>
           </div>
         </div>
 
         <div class="flex items-center gap-2 flex-shrink-0">
-          <button type="button" id="btn-share-pdf-modal" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-200 hover:text-white font-semibold text-xs transition-all min-h-[40px] touch-manipulation" title="Compartir documento">
+          <button type="button" id="btn-share-pdf-modal"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-200 hover:text-white font-semibold text-xs transition-all min-h-[40px] touch-manipulation"
+            title="Compartir documento">
             <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
             <span>Compartir</span>
           </button>
-          <a id="btn-download-pdf-modal" href="#" download="comprobante.pdf" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-xs transition-all shadow-sm min-h-[40px] touch-manipulation" title="Descargar archivo PDF">
+          <a id="btn-download-pdf-modal" href="#" download="comprobante.pdf"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-xs transition-all shadow-sm min-h-[40px] touch-manipulation"
+            title="Descargar archivo PDF">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span class="hidden xs:inline">Descargar</span>
           </a>
-          <button type="button" id="btn-close-pdf-modal-x" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700/60 active:scale-95 transition-all touch-manipulation" title="Cerrar visor">
+          <button type="button" id="btn-close-pdf-modal-x"
+            class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700/60 active:scale-95 transition-all touch-manipulation"
+            title="Cerrar visor">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
@@ -1314,12 +1586,15 @@
 
       <!-- Contenedor del Visor PDF -->
       <div id="pdf-modal-viewer-body" class="flex-1 w-full bg-slate-950 relative overflow-hidden flex flex-col">
-        <iframe id="pdf-viewer-frame" class="w-full h-full border-0 bg-slate-900" style="-webkit-overflow-scrolling: touch;" title="Visor de PDF"></iframe>
-        
+        <iframe id="pdf-viewer-frame" class="w-full h-full border-0 bg-slate-900"
+          style="-webkit-overflow-scrolling: touch;" title="Visor de PDF"></iframe>
+
         <!-- Aviso inferior amigable para dispositivos táctiles -->
-        <div id="pdf-modal-mobile-notice" class="bg-slate-900/90 border-t border-slate-800 text-[11px] text-slate-400 px-4 py-2 flex items-center justify-between gap-2 flex-shrink-0">
+        <div id="pdf-modal-mobile-notice"
+          class="bg-slate-900/90 border-t border-slate-800 text-[11px] text-slate-400 px-4 py-2 flex items-center justify-between gap-2 flex-shrink-0">
           <span class="truncate">💡 Pulsa "Volver" para regresar al movimiento en cualquier momento.</span>
-          <button type="button" id="btn-quick-back-pdf-bottom" class="text-emerald-400 hover:underline font-semibold flex-shrink-0 touch-manipulation">
+          <button type="button" id="btn-quick-back-pdf-bottom"
+            class="text-emerald-400 hover:underline font-semibold flex-shrink-0 touch-manipulation">
             Cerrar Visor
           </button>
         </div>
@@ -1330,29 +1605,35 @@
   <!-- ======================================================== -->
   <!-- MENÚ CONTEXTUAL DE MOVIMIENTOS (SPEC 049 - CRUD & DUPLICAR) -->
   <!-- ======================================================== -->
-  <div id="tx-context-menu" class="fixed z-50 hidden min-w-[210px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl py-1 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800/80 backdrop-blur-md">
+  <div id="tx-context-menu"
+    class="fixed z-50 hidden min-w-[210px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl py-1 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800/80 backdrop-blur-md">
     <div class="py-1">
-      <button type="button" id="ctx-tx-edit" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+      <button type="button" id="ctx-tx-edit"
+        class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
         <i data-lucide="pencil" class="w-4 h-4 text-emerald-500"></i>
         <span>Editar Movimiento</span>
       </button>
-      <button type="button" id="ctx-tx-duplicate" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+      <button type="button" id="ctx-tx-duplicate"
+        class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
         <i data-lucide="copy" class="w-4 h-4 text-amber-500"></i>
         <span>Duplicar Registro</span>
       </button>
-      <button type="button" id="ctx-tx-view-pdf" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+      <button type="button" id="ctx-tx-view-pdf"
+        class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
         <i data-lucide="file-text" class="w-4 h-4 text-rose-500"></i>
         <span>Ver Factura / Boleta (PDF)</span>
       </button>
     </div>
     <div class="py-1">
-      <button type="button" id="ctx-tx-new" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+      <button type="button" id="ctx-tx-new"
+        class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
         <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-500"></i>
         <span>Nuevo Movimiento</span>
       </button>
     </div>
     <div class="py-1">
-      <button type="button" id="ctx-tx-delete" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 transition-colors font-medium">
+      <button type="button" id="ctx-tx-delete"
+        class="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 transition-colors font-medium">
         <i data-lucide="trash-2" class="w-4 h-4"></i>
         <span>Eliminar Movimiento</span>
       </button>
@@ -1362,10 +1643,12 @@
   <!-- ======================================================== -->
   <!-- MODAL DE AUTENTICACIÓN FIREBASE AUTH (SPEC 021)          -->
   <!-- ======================================================== -->
-  <dialog id="auth-modal" class="rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full mx-auto">
+  <dialog id="auth-modal"
+    class="rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full mx-auto">
     <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+        <div
+          class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
         </div>
         <div>
@@ -1373,7 +1656,8 @@
           <p class="text-[11px] text-slate-400">Sincronización segura y privada en la nube</p>
         </div>
       </div>
-      <button id="auth-modal-close-btn" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+      <button id="auth-modal-close-btn"
+        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
         <i data-lucide="x" class="w-4 h-4"></i>
       </button>
     </div>
@@ -1381,10 +1665,12 @@
     <!-- Pestañas de Login vs Registro -->
     <div class="p-5 space-y-4">
       <div class="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
-        <button type="button" id="tab-auth-login" class="py-2 rounded-lg transition-all shadow-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+        <button type="button" id="tab-auth-login"
+          class="py-2 rounded-lg transition-all shadow-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
           Iniciar Sesión
         </button>
-        <button type="button" id="tab-auth-register" class="py-2 rounded-lg transition-all text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+        <button type="button" id="tab-auth-register"
+          class="py-2 rounded-lg transition-all text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
           Crear Cuenta
         </button>
       </div>
@@ -1395,7 +1681,8 @@
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Correo Electrónico</label>
           <div class="relative">
             <i data-lucide="mail" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="email" id="auth-input-email" required placeholder="tu@email.com" class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white">
+            <input type="email" id="auth-input-email" required placeholder="tu@email.com"
+              class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white">
           </div>
         </div>
 
@@ -1403,19 +1690,23 @@
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Contraseña</label>
           <div class="relative">
             <i data-lucide="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="password" id="auth-input-password" required placeholder="Mínimo 6 caracteres" class="w-full pl-9 pr-10 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white">
-            <button type="button" id="btn-toggle-auth-password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <input type="password" id="auth-input-password" required placeholder="Mínimo 6 caracteres"
+              class="w-full pl-9 pr-10 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white">
+            <button type="button" id="btn-toggle-auth-password"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
               <i data-lucide="eye" class="w-4 h-4"></i>
             </button>
           </div>
-          <p id="auth-password-help" class="text-[10px] text-slate-400 hidden">Para registro se requiere al menos 6 caracteres.</p>
+          <p id="auth-password-help" class="text-[10px] text-slate-400 hidden">Para registro se requiere al menos 6
+            caracteres.</p>
         </div>
 
         <!-- Feedback de Error / Éxito -->
         <div id="auth-feedback" class="hidden p-3 rounded-lg text-xs"></div>
 
         <div class="pt-2">
-          <button type="submit" id="btn-submit-auth" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 active:scale-95">
+          <button type="submit" id="btn-submit-auth"
+            class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 active:scale-95">
             <span id="auth-submit-label">Iniciar Sesión</span>
             <span id="auth-spinner" class="hidden"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i></span>
           </button>
@@ -1429,7 +1720,8 @@
   </dialog>
 
   <!-- Modal Escáner Facial por Cámara (Spec 040) -->
-  <dialog id="modal-face-scanner" class="p-0 rounded-3xl bg-slate-900 text-white border border-slate-800 backdrop:bg-slate-950/80 shadow-2xl max-w-sm w-full overflow-hidden">
+  <dialog id="modal-face-scanner"
+    class="p-0 rounded-3xl bg-slate-900 text-white border border-slate-800 backdrop:bg-slate-950/80 shadow-2xl max-w-sm w-full overflow-hidden">
     <div class="p-6 flex flex-col items-center text-center space-y-4">
       <div class="flex items-center justify-between w-full border-b border-slate-800 pb-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -1442,19 +1734,24 @@
       </div>
 
       <!-- Video / Canvas Oval Container -->
-      <div class="relative w-48 h-56 rounded-full overflow-hidden border-4 border-emerald-500/60 shadow-lg shadow-emerald-500/20 bg-slate-950 flex items-center justify-center">
+      <div
+        class="relative w-48 h-56 rounded-full overflow-hidden border-4 border-emerald-500/60 shadow-lg shadow-emerald-500/20 bg-slate-950 flex items-center justify-center">
         <video id="face-scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
         <canvas id="face-scanner-canvas" class="hidden"></canvas>
-        <div id="face-scanner-laser" class="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse"></div>
+        <div id="face-scanner-laser"
+          class="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse">
+        </div>
       </div>
 
       <div class="space-y-1">
-        <p id="face-scanner-status" class="text-xs font-semibold text-emerald-300">Enfoca tu rostro dentro del óvalo...</p>
+        <p id="face-scanner-status" class="text-xs font-semibold text-emerald-300">Enfoca tu rostro dentro del óvalo...
+        </p>
         <p class="text-[11px] text-slate-400">La verificación biométrica se procesa de forma segura y privada.</p>
       </div>
 
       <div class="pt-2 w-full flex gap-2">
-        <button type="button" id="btn-cancel-face-scanner" class="w-full py-2 px-3 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-colors">
+        <button type="button" id="btn-cancel-face-scanner"
+          class="w-full py-2 px-3 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-colors">
           Cancelar
         </button>
       </div>
@@ -1464,32 +1761,40 @@
   <!-- ======================================================== -->
   <!-- MODAL DE BLOQUEO DE TRIAL EXPIRADO - SPEC 053           -->
   <!-- ======================================================== -->
-  <dialog id="modal-trial-lock" class="p-0 rounded-3xl bg-slate-900 text-white border border-slate-700/80 backdrop:bg-slate-950/90 shadow-2xl max-w-md w-[92vw] overflow-hidden m-auto">
+  <dialog id="modal-trial-lock"
+    class="p-0 rounded-3xl bg-slate-900 text-white border border-slate-700/80 backdrop:bg-slate-950/90 shadow-2xl max-w-md w-[92vw] overflow-hidden m-auto">
     <div class="p-6 sm:p-7 flex flex-col items-center text-center space-y-4">
-      <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/10">
+      <div
+        class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/10">
         <i data-lucide="shield-alert" class="w-8 h-8"></i>
       </div>
 
       <div class="space-y-1.5">
         <h3 class="text-lg font-bold text-white tracking-tight">Período de Prueba Finalizado</h3>
         <p class="text-xs text-slate-300">
-          Tu evaluación gratuita de 7 días ha concluido. Para continuar disfrutando de ContaPersonal, solicita tu código de activación.
+          Tu evaluación gratuita de 7 días ha concluido. Para continuar disfrutando de ContaPersonal, solicita tu código
+          de activación.
         </p>
       </div>
 
       <!-- Cadena de Solicitud REQ -->
       <div class="w-full bg-slate-800/80 rounded-2xl p-3.5 border border-slate-700 text-left space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Código de Activación Requerido</span>
+          <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Código de Activación
+            Requerido</span>
           <span class="text-[10px] text-slate-400">1 por dispositivo</span>
         </div>
         <div class="flex items-center gap-2 bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/80">
-          <span id="trial-lock-req-string" class="font-mono text-xs text-emerald-400 truncate flex-1 select-all font-bold">REQ|dev_...|correo</span>
-          <button type="button" id="btn-trial-lock-copy-req" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors flex-shrink-0" title="Copiar código al portapapeles">
+          <span id="trial-lock-req-string"
+            class="font-mono text-xs text-emerald-400 truncate flex-1 select-all font-bold">REQ|dev_...|correo</span>
+          <button type="button" id="btn-trial-lock-copy-req"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors flex-shrink-0"
+            title="Copiar código al portapapeles">
             <i data-lucide="copy" class="w-4 h-4"></i>
           </button>
         </div>
-        <a id="btn-trial-lock-whatsapp" href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-95">
+        <a id="btn-trial-lock-whatsapp" href="https://wa.me/56933395447" target="_blank" rel="noopener noreferrer"
+          class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-95">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>Solicitar Token por WhatsApp (+56 9 3339 5447)</span>
         </a>
@@ -1498,11 +1803,15 @@
       <!-- Formulario para ingresar Token -->
       <form id="form-trial-lock-activate" class="w-full space-y-3 pt-1 text-left">
         <div class="space-y-1">
-          <label for="trial-lock-token-input" class="text-xs font-semibold text-slate-300">Ingresar Token de Activación:</label>
-          <textarea id="trial-lock-token-input" rows="3" required placeholder="Pega aquí el Token Base64 recibido por WhatsApp..." class="w-full px-3 py-2 text-xs font-mono rounded-xl bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <label for="trial-lock-token-input" class="text-xs font-semibold text-slate-300">Ingresar Token de
+            Activación:</label>
+          <textarea id="trial-lock-token-input" rows="3" required
+            placeholder="Pega aquí el Token Base64 recibido por WhatsApp..."
+            class="w-full px-3 py-2 text-xs font-mono rounded-xl bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
         </div>
         <p id="trial-lock-error-msg" class="text-xs text-rose-400 hidden font-semibold"></p>
-        <button type="submit" id="btn-trial-lock-activate" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-95">
+        <button type="submit" id="btn-trial-lock-activate"
+          class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-95">
           <i data-lucide="key" class="w-4 h-4"></i>
           <span>Activar ContaPersonal Ahora</span>
         </button>
@@ -1534,11 +1843,12 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').then((reg) => {
-            reg.update().catch(() => {});
-          }).catch(() => {});
+            reg.update().catch(() => { });
+          }).catch(() => { });
         });
       }
     }
   </script>
 </body>
+
 </html>

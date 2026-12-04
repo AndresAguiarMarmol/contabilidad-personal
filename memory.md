@@ -64,6 +64,15 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Corrección de Desfase de Fechas por Zona Horaria — Calendario Sin Desplazamiento UTC (Spec 061):**
+  - **Causa Raíz Resuelta:** Al guardar un movimiento desde `<input type="date">` (`"2026-12-04"`), `new Date(dateVal).toISOString()` almacenaba medianoche UTC (`"2026-12-04T00:00:00.000Z"`). Al formatear `formatDate()` sin `timeZone: "UTC"` en zonas horarias `UTC-3` (Chile/Argentina), `00:00 UTC` retrocedía 3 horas hacia las `21:00` del día anterior (`03 dic 2026`). Además, `new Date().toISOString().slice(0, 10)` saltaba al día siguiente después de las 21:00 hora local.
+  - **Utilidades Puras en `assets/js/financeCalculations.js`:**
+    - `formatearFechaCalendario(isoStr, locale = "es-ES")`: Extrae año, mes y día directamente del prefijo `YYYY-MM-DD` y formatea con `Date.UTC(..., 12, 0, 0)` y `timeZone: "UTC"`, corrigiendo automáticamente tanto registros históricos ya guardados en `T00:00:00.000Z` como registros nuevos.
+    - `normalizarFechaContable(rawDate)`: Guarda fechas contables a mediodía UTC (`YYYY-MM-DDT12:00:00.000Z`), inmune a desplazamientos horarios en todas las zonas (`UTC-11` a `UTC+11`) y compatible con `.slice(0, 10)`.
+    - `obtenerFechaLocalISO()`: Obtiene `"YYYY-MM-DD"` desde el reloj local para el valor por defecto "hoy" al crear o duplicar movimientos.
+    - `ordenarTransaccionesPorFecha()` y `ordenarTransacciones()` comparan fechas por día calendario UTC (`parsearDiaCalendarioUtcMs`) para que registros históricos `T00:00:00Z` y nuevos `T12:00:00Z` del mismo día empaten limpiamente y desempaten por `updatedAt`.
+  - Suite de pruebas unitarias TDD Red-Green en `tests/date-timezone-fix.test.js` (5/5 pruebas aprobadas; 310/310 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Ordenamiento Multicriterio de Movimientos: Fecha, Proveedor, Categoría, Cuenta y Monto (Spec 060):**
   - **Función Pura General (`Calculations.ordenarTransacciones`):** Ordena inmutablemente listas de transacciones según el criterio (`"date"`, `"supplier"`, `"category"`, `"account"`, `"amount"`) y dirección (`"desc"` o `"asc"`), resolviendo el nombre real de las cuentas desde `accounts`, comparando textos en español de forma insensible a mayúsculas/acentos (`es`, `sensitivity: "base"`), enviando valores de texto vacíos siempre al final y desempatando cualquier grupo por fecha más reciente (`date desc`), `updatedAt` e `id`.
   - **Integración Completa:** `Calculations.filtrarTransacciones()` acepta `txSortBy`/`sortBy`, `txSortOrder`/`sortOrder` y `accounts`; `Calculations.obtenerMovimientosDeCuenta()` soporta dirección y criterio multicriterio; la exportación CSV (`#btn-export-csv`) respeta el orden activo incluyendo nombres de cuenta.
@@ -399,6 +408,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-04 — Spec 061: Corrección de Desfase de Fechas por Zona Horaria (Calendario Sin Desplazamiento UTC) (SDD):**
+  - Creada especificación formal `specs/061-fix-timezone-date-shift/spec.md` (formato EARS).
+  - Diseñada e implementada la suite de pruebas unitarias TDD Red-Green en `tests/date-timezone-fix.test.js` (5 pruebas unitarias verificando formateo exacto sin desfase UTC-3 para registros históricos `T00:00:00.000Z`, normalización segura a `T12:00:00.000Z`, fecha local sin salto después de las 21:00, empate de día calendario en ordenamiento e integración en `app.js`, alcanzando 310/310 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Implementadas y exportadas `obtenerFechaLocalISO`, `normalizarFechaContable` y `formatearFechaCalendario`; unificada la comparación de día calendario en `ordenarTransaccionesPorFecha` y `ordenarTransacciones`.
+  - Actualizado `assets/js/app.js`: `formatDate()` delega en `Calculations.formatearFechaCalendario` con `timeZone: "UTC"` (corrigiendo inmediatamente los movimientos ya existentes como SODIMAX $8.750 del 04 de diciembre); `openTransactionModal()` usa `Calculations.obtenerFechaLocalISO()` para el valor por defecto "hoy" (nuevo y duplicado) y `Calculations.normalizarFechaContable(dateVal)` al guardar movimientos estándar y split.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v46`.
 
 - **2026-12-01 — Spec 060: Ordenamiento Multicriterio de Movimientos por Fecha, Proveedor, Categoría, Cuenta y Monto (SDD):**
   - Creada especificación formal `specs/060-organizar-movimientos-multicriterio/spec.md` (formato EARS).
