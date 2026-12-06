@@ -1148,6 +1148,15 @@
         return { valida: false, error: `La partida #${i + 1} debe tener un monto mayor a cero.` };
       }
 
+      const hasValidAccount = Boolean(
+        (typeof line.category === "string" && line.category.trim().length > 0) ||
+        (typeof line.categoryCode === "string" && line.categoryCode.trim().length > 0) ||
+        (typeof line.targetAccountId === "string" && line.targetAccountId.trim().length > 0)
+      );
+      if (!hasValidAccount) {
+        return { valida: false, error: `La partida #${i + 1} debe seleccionar una cuenta válida del Plan Contable.` };
+      }
+
       if (line.targetAccountId && line.targetAccountId === tx.accountId) {
         return { valida: false, error: `La cuenta de destino no puede ser igual a la cuenta de origen en la partida #${i + 1}.` };
       }
@@ -2500,6 +2509,9 @@
       code: c.code,
       name: c.name,
       label: `${c.code} · ${c.name}`,
+      parentCode: c.parentCode || null,
+      isSubaccount: Boolean(c.isSubaccount || c.parentCode || (c.code && String(c.code).split(".").length > 3)),
+      isSystem: Boolean(c.isSystem),
       classNumber: c.classNumber,
       classType: c.classType,
       groupName: c.groupName,

@@ -1935,16 +1935,13 @@
           <p class="font-bold text-slate-700 dark:text-slate-300 text-[10px] uppercase tracking-wider mb-1">Desglose de Partidas (${tx.splitLines.length}):</p>
           ${tx.splitLines.map(l => {
         const destAcc = l.targetAccountId ? state.accounts.find(a => a.id === l.targetAccountId) : null;
-        let lineCatCode = l.categoryCode;
-        if (!lineCatCode && l.category && !destAcc && Calculations && Calculations.resolverCategoriaPlan) {
-          const res = Calculations.resolverCategoriaPlan(l.category, catalog);
-          if (res) lineCatCode = res.code;
-        }
-        const catBadge = lineCatCode ? `[${lineCatCode}] ${l.category}` : l.category;
-        const destLabel = destAcc ? `→ Cuenta: ${destAcc.name}` : `(${catBadge})`;
+        const primaryLabel = destAcc ? destAcc.name : (l.category || l.description || "Partida");
+        const extraNote = (l.description && l.description.trim() && l.description.trim().toLowerCase() !== String(primaryLabel).trim().toLowerCase())
+          ? ` <span class="text-slate-400 font-normal">(${escapeHtml(l.description)})</span>`
+          : (destAcc ? ` <span class="text-slate-400 font-normal">→ Cuenta</span>` : "");
         return `
               <div class="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span>• <strong class="text-slate-700 dark:text-slate-200">${l.description || 'Partida'}</strong> <span class="text-slate-400 font-normal">${destLabel}</span></span>
+                <span>• <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(primaryLabel)}</strong>${extraNote}</span>
                 <span class="font-bold tabular-nums">${formatMoney(l.amount, account?.currency)}</span>
               </div>
             `;
@@ -3618,6 +3615,9 @@
         if (colMethod) colMethod.classList.add("hidden");
         updateDestinationAccounts();
       }
+      if (isSplitActive && (type === "expense" || type === "income")) {
+        renderSplitLines();
+      }
       safeRenderIcons();
     }
 
@@ -3677,43 +3677,74 @@
       safeRenderIcons();
     }
 
-    // Generador de opciones para el selector de destino en cada línea Split (Spec 004 & 012)
+    // Helper para obtener la primera cuenta válida del Plan Contable según tipo activo (Spec 063)
+    function getDefaultSplitPlanTarget() {
+      const planType = selectedType === "income" ? "income" : "split";
+      const planCats = getCategoriesForType(planType);
+      const preferred = selectedType === "income"
+        ? planCats[0]
+        : (planCats.find(c => c.classNumber === 5) || planCats[0]);
+      return preferred ? `plan:${preferred.code}` : `cat:${EXPENSE_CATEGORIES[0]}`;
+    }
+
+    // Generador de opciones del Plan Contable para cada partida Split (Spec 004, Spec 012 & Spec 063)
     function getSplitTargetOptionsHtml(selectedTarget, currentOriginId) {
+      const isIncomeSplit = selectedType === "income";
       const destAccounts = state.accounts.filter(a => a.id !== currentOriginId);
       const accOptions = destAccounts.map(a => {
         const val = `acc:${a.id}`;
         const sel = val === selectedTarget ? "selected" : "";
-        return `<option value="${val}" ${sel}>🏦 Cuenta: ${a.name} (${formatMoney(a.currentBalance)})</option>`;
+        return `<option value="${val}" ${sel}>🏦 ${escapeHtml(a.name)} (${formatMoney(a.currentBalance, a.currency)})</option>`;
       }).join("");
+
+      const formatPlanOptionLabel = (c) => {
+        const displayName = getAccountDisplayName(c) || c.name || c.label || "";
+        const isSub = Boolean(c.isSubaccount || c.parentCode || (c.code && String(c.code).split(".").length > 3));
+        return isSub ? `↳ ${displayName}` : displayName;
+      };
+
+      if (isIncomeSplit) {
+        const incomeItems = getCategoriesForType("income");
+        const incomeOptions = incomeItems.map(c => {
+          const val = `plan:${c.code}`;
+          const sel = (val === selectedTarget || c.code === selectedTarget || c.name === selectedTarget || `cat:${c.name}` === selectedTarget) ? "selected" : "";
+          return `<option value="${val}" ${sel}>${escapeHtml(formatPlanOptionLabel(c))}</option>`;
+        }).join("");
+
+        return `
+          <optgroup label="Cuentas de Ingresos (Plan Contable)">
+            ${incomeOptions}
+          </optgroup>
+          ${accOptions ? `<optgroup label="Cuentas Financieras / Tesorería (Opcional)">${accOptions}</optgroup>` : ''}
+        `;
+      }
 
       const splitItems = getCategoriesForType("split");
-      const assetItems = splitItems.filter(c => c.classNumber === 1 || String(c.code).startsWith("1.3"));
       const expenseItems = splitItems.filter(c => c.classNumber === 5 || !String(c.code).startsWith("1.3"));
-
-      const assetOptions = assetItems.map(c => {
-        const val = `plan:${c.code}`;
-        const sel = (val === selectedTarget || c.code === selectedTarget || c.name === selectedTarget) ? "selected" : "";
-        return `<option value="${val}" ${sel}>📦 Bien/Activo: ${c.label}</option>`;
-      }).join("");
+      const assetItems = splitItems.filter(c => c.classNumber === 1 || String(c.code).startsWith("1.3"));
 
       const expenseOptions = expenseItems.map(c => {
         const val = `plan:${c.code}`;
         const sel = (val === selectedTarget || c.code === selectedTarget || c.name === selectedTarget || `cat:${c.name}` === selectedTarget) ? "selected" : "";
-        return `<option value="${val}" ${sel}>📁 Gasto: ${c.label}</option>`;
+        return `<option value="${val}" ${sel}>${escapeHtml(formatPlanOptionLabel(c))}</option>`;
+      }).join("");
+
+      const assetOptions = assetItems.map(c => {
+        const val = `plan:${c.code}`;
+        const sel = (val === selectedTarget || c.code === selectedTarget || c.name === selectedTarget) ? "selected" : "";
+        return `<option value="${val}" ${sel}>${escapeHtml(formatPlanOptionLabel(c))}</option>`;
       }).join("");
 
       return `
-        <optgroup label="Cuentas Receptores / Tesorería">
-          ${accOptions}
-        </optgroup>
-        ${assetOptions ? `<optgroup label="Bienes & Activos Fijos del Hogar (Clase 1.3)">${assetOptions}</optgroup>` : ''}
-        <optgroup label="Cuentas de Gastos (Clase 5)">
+        <optgroup label="Cuentas de Gastos (Plan Contable)">
           ${expenseOptions}
         </optgroup>
+        ${assetOptions ? `<optgroup label="Bienes y Activos Fijos (Plan Contable)">${assetOptions}</optgroup>` : ''}
+        ${accOptions ? `<optgroup label="Cuentas Financieras / Tesorería (Opcional)">${accOptions}</optgroup>` : ''}
       `;
     }
 
-    // Renderizador de filas split
+    // Renderizador de filas split con cuenta válida del Plan Contable (Spec 063)
     function renderSplitLines() {
       const container = document.getElementById("tx-split-lines-container");
       if (!container) return;
@@ -3725,11 +3756,10 @@
         return `
           <div class="split-line-row flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 text-xs" data-line-index="${idx}">
             <span class="w-5 text-[10px] font-bold text-slate-400 text-center sm:text-left">#${idx + 1}</span>
-            <input type="text" value="${line.description || ''}" placeholder="Concepto (ej. Aspiradora, TV...)" data-field="description" class="split-input-desc flex-1 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
-            <input type="number" min="1" step="any" value="${line.amount || ''}" placeholder="Monto ($)" data-field="amount" class="split-input-amount w-full sm:w-28 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500">
-            <select data-field="target" class="split-select-target w-full sm:w-56 px-2 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <select data-field="target" aria-label="Cuenta del Plan Contable" class="split-select-target flex-1 min-w-0 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500">
               ${getSplitTargetOptionsHtml(line.target, originId)}
             </select>
+            <input type="number" min="1" step="any" value="${line.amount || ''}" placeholder="Monto" data-field="amount" class="split-input-amount w-full sm:w-28 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500">
             <button type="button" data-del-index="${idx}" ${canDelete ? '' : 'disabled'} class="btn-del-split p-1.5 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors self-end sm:self-center" title="${canDelete ? 'Eliminar partida' : 'Se requieren al menos 2 partidas'}">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -3812,20 +3842,17 @@
       });
     }
 
-    // Conmutador Split
+    // Conmutador Split (Spec 004 & Spec 063)
     toggleSplit?.addEventListener("change", (e) => {
       isSplitActive = Boolean(e.target.checked);
       if (isSplitActive) {
         splitSection?.classList.remove("hidden");
         colCat?.classList.add("hidden");
-        // Establecer opciones iniciales por defecto si están vacías
-        const defaultOrigin = selAccount ? selAccount.value : "";
-        const defaultSplitCats = getCategoriesForType("split");
-        const defaultTargetCat = defaultSplitCats[0] ? `plan:${defaultSplitCats[0].code}` : `cat:${EXPENSE_CATEGORIES[0]}`;
+        // Inicializar cada partida con una cuenta válida del Plan Contable (Spec 063)
+        const defaultPlanTarget = getDefaultSplitPlanTarget();
         splitLines.forEach((l) => {
           if (!l.target) {
-            const firstDest = state.accounts.find(a => a.id !== defaultOrigin);
-            l.target = firstDest ? `acc:${firstDest.id}` : defaultTargetCat;
+            l.target = defaultPlanTarget;
           }
         });
         renderSplitLines();
@@ -3835,17 +3862,14 @@
       }
     });
 
-    // Botón "+ Añadir partida"
+    // Botón "+ Añadir partida" (Spec 004 & Spec 063)
     document.getElementById("btn-add-split-line")?.addEventListener("click", () => {
-      const originId = selAccount ? selAccount.value : "";
-      const defaultDest = state.accounts.find(a => a.id !== originId);
-      const defaultSplitCats = getCategoriesForType("split");
-      const defaultTargetCat = defaultSplitCats[0] ? `plan:${defaultSplitCats[0].code}` : `cat:${EXPENSE_CATEGORIES[0]}`;
+      const defaultPlanTarget = getDefaultSplitPlanTarget();
       splitLines.push({
         id: `spl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         description: "",
         amount: "",
-        target: defaultDest ? `acc:${defaultDest.id}` : defaultTargetCat
+        target: defaultPlanTarget
       });
       renderSplitLines();
     });
@@ -4286,12 +4310,12 @@
           const amtEl = document.querySelector(`[data-line-index="${idx}"] .split-input-amount`);
           const targetEl = document.querySelector(`[data-line-index="${idx}"] .split-select-target`);
 
-          const desc = descEl ? descEl.value.trim() : (line.description || "");
+          const desc = descEl ? descEl.value.trim() : "";
           const amt = amtEl ? Number(amtEl.value) : Number(line.amount);
           const targetVal = targetEl ? targetEl.value : (line.target || "");
 
           let targetAccountId = null;
-          let cat = "Varios";
+          let cat = "";
           let catCode = null;
 
           if (targetVal.startsWith("acc:")) {
@@ -4321,7 +4345,7 @@
 
           return {
             id: line.id || `SPL-${idx + 1}`,
-            description: desc || `Partida #${idx + 1}`,
+            description: desc || cat || `Partida #${idx + 1}`,
             amount: amt,
             category: cat,
             categoryCode: catCode,

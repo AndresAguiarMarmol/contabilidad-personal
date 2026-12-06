@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Partidas de Movimientos Split Basadas en Cuentas Válidas del Plan Contable (Spec 063):**
+  - **Eliminación de Concepto Libre `"Aspiradora..."` en Split:** En `renderSplitLines()` (`assets/js/app.js`), se eliminó el campo de texto libre `"Concepto (ej. Aspiradora, TV...)"` y se promueve como campo principal (`flex-1`) el selector de **Cuenta del Plan Contable** (`.split-select-target`), acompañado del monto y el botón eliminar.
+  - **Priorización y Limpieza Contable (`getSplitTargetOptionsHtml`):** Muestra en primer lugar las cuentas válidas del Plan Contable (Gastos Clase 5 + Bienes y Activos Fijos Clase 1.3 para gastos; Ingresos Clase 4 para ingresos), incluyendo subcuentas personalizadas indentadas con `↳`, sin códigos numéricos en pantalla (Spec 055) y respetando el idioma activo (Spec 062). Las cuentas financieras/tesorería quedan al final como grupo opcional.
+  - **Inicialización y Validación Estricta:** Al activar Split (`toggleSplit`) o añadir una nueva partida (`#btn-add-split-line`), se asigna por defecto una cuenta válida del Plan Contable (`plan:...`) acorde al tipo de movimiento (actualizándose también al conmutar Gasto/Ingreso en `updateFormTabs`). Al guardar, el nombre de la cuenta contable elegida se asigna a `category` y `description` (sin redundancia visual en el desglose del Libro de Movimientos), y `Calculations.validarMovimientoSplit()` exige que toda partida esté vinculada a una cuenta contable válida o cuenta destino.
+  - Suite de pruebas TDD Red-Green en `tests/split-partidas-plan-contable.test.js` (5/5 pruebas aprobadas; 322/322 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Universalización Comercial — Moneda Base Configurable, Nombres Neutros en Español y Multi-idioma ES/EN (Spec 062):**
   - **Respaldo Seguro de Base de Datos:** Creado respaldo completo local de Cloud Firestore (`mi-propia-contabilidad`, 2 colecciones, 11 documentos: 4 workspaces + 7 backups, 716.3 KB) en `backups/` y añadido `.gitignore` excluyendo `backups/` y `*.backup.json` para garantizar que ningún dato financiero privado se suba al repositorio público de GitHub.
   - **Moneda Base Dinámica Elegible (`assets/js/financeCalculations.js`):**
@@ -424,6 +430,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-05 — Spec 063: Partidas de Movimientos Split Basadas en Cuentas Válidas del Plan Contable (SDD):**
+  - Creada especificación formal `specs/063-split-partidas-plan-contable/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/split-partidas-plan-contable.test.js` (5 pruebas unitarias verificando eliminación de `"Concepto (ej. Aspiradora, TV...)"`, priorización del Plan Contable para Gastos/Ingresos/Bienes, valor inicial en cuenta válida `plan:...`, validación contable obligatoria en `validarMovimientoSplit` y metadatos `isSubaccount`/`parentCode` en `obtenerCategoriasDesdePlan`, alcanzando 322/322 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Validación de cuenta contable válida o cuenta destino por partida en `validarMovimientoSplit()` y exposición de `parentCode`, `isSubaccount` e `isSystem` en `obtenerCategoriasDesdePlan()`.
+  - Actualizado `assets/js/app.js`: Refactor de `renderSplitLines()`, `getSplitTargetOptionsHtml()`, `toggleSplit`, `#btn-add-split-line`, `updateFormTabs()`, guardado `parsedSplitLines` y desglose limpio en `renderTransactions()`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v48`.
 
 - **2026-12-04 — Spec 062: Respaldo de BD Firestore y Universalización (Moneda Base Configurable + Nombres Neutros + Multi-idioma ES/EN) (SDD):**
   - Generado respaldo completo de Cloud Firestore (`mi-propia-contabilidad`: 2 colecciones, 11 documentos, 716.3 KB) en `backups/firestore_mi-propia-contabilidad_2026-12-04T22-24-36.json` y creado `.gitignore` excluyendo `backups/` para proteger los datos privados fuera de GitHub.
