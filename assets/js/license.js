@@ -156,7 +156,7 @@
       return { valido: false, error: 'Token de activación no proporcionado o formato inválido.' };
     }
 
-    let cleanToken = tokenBase64.trim();
+    let cleanToken = tokenBase64.replace(/[\u200B-\u200F\uFEFF]/g, '').trim();
     if ((cleanToken.startsWith('"') && cleanToken.endsWith('"')) || 
         (cleanToken.startsWith("'") && cleanToken.endsWith("'"))) {
       cleanToken = cleanToken.slice(1, -1).trim();
@@ -254,25 +254,41 @@
    */
   function obtenerEstadoLicencia(params = {}) {
     const now = params.now || Date.now();
-    const { deviceId, trialStartDate, licenseToken, licensePayload } = params;
+    const { deviceId, trialStartDate, licensePayload } = params;
 
-    // Si hay una licencia activa con payload válido
-    if (licensePayload && (licensePayload.isPerpetual || licensePayload.exp === -1 || licensePayload.exp > now)) {
-      const isPerpetual = licensePayload.isPerpetual || licensePayload.exp === -1;
-      let diasRestantes = -1;
-      if (!isPerpetual && licensePayload.exp > now) {
-        diasRestantes = Math.ceil((licensePayload.exp - now) / (24 * 60 * 60 * 1000));
+    // Si hay una licencia activa con payload válido y coherente con el dispositivo
+    if (licensePayload && typeof licensePayload === 'object') {
+      const curDev = (deviceId || '').trim().toLowerCase();
+      const payDev = licensePayload.deviceId ? String(licensePayload.deviceId).trim().toLowerCase() : '';
+      const deviceMatches = !curDev || !payDev || curDev === payDev;
+
+      const expNum = (licensePayload.exp !== undefined && licensePayload.exp !== null)
+        ? Number(licensePayload.exp)
+        : NaN;
+      const isPerpetual = Boolean(
+        licensePayload.isPerpetual ||
+        expNum === -1 ||
+        (!Number.isNaN(expNum) && expNum >= (now + 2500 * 24 * 60 * 60 * 1000))
+      );
+      const expValido = isPerpetual || (!Number.isNaN(expNum) && expNum > now);
+
+      if (deviceMatches && expValido) {
+        let diasRestantes = -1;
+        if (!isPerpetual && expNum > now) {
+          diasRestantes = Math.ceil((expNum - now) / (24 * 60 * 60 * 1000));
+        }
+        return {
+          activo: true,
+          esTrial: false,
+          licenciado: true,
+          expirado: false,
+          isPerpetual,
+          diasRestantes,
+          payload: licensePayload,
+          label: isPerpetual ? 'Licencia Vitalicia Activa' : `Licencia Activa (${diasRestantes}d)`,
+          badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+        };
       }
-      return {
-        activo: true,
-        esTrial: false,
-        licenciado: true,
-        expirado: false,
-        isPerpetual,
-        diasRestantes,
-        label: isPerpetual ? 'Licencia Vitalicia Activa' : `Licencia Activa (${diasRestantes}d)`,
-        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-      };
     }
 
     // Modo Trial (Período de prueba de 7 días)
@@ -309,6 +325,49 @@
   }
 
   /**
+   * Resuelve y re-valida criptográficamente el estado de licencia persistido al arrancar (Spec 064).
+   * Si existe un token guardado, lo re-verifica contra el deviceId actual para auto-reparar el payload
+   * o descartar licencias expiradas/de otro dispositivo.
+   * @param {Object} params
+   * @returns {Promise<Object>} Estado completo con payload y banderas de sincronización local
+   */
+  async function resolverEstadoLicenciaPersistida(params = {}) {
+    const now = params.now || Date.now();
+    const deviceId = params.deviceId || null;
+    const trialStartDate = params.trialStartDate;
+    const licenseToken = params.licenseToken || params.token || null;
+    let resolvedPayload = params.licensePayload || null;
+    let payloadActualizado = false;
+    let tokenInvalidoError = null;
+
+    if (licenseToken && typeof licenseToken === 'string' && licenseToken.trim()) {
+      const validacion = await validarTokenLicencia(licenseToken, deviceId);
+      if (validacion.valido && validacion.payload) {
+        resolvedPayload = validacion.payload;
+        payloadActualizado = true;
+      } else {
+        resolvedPayload = null;
+        tokenInvalidoError = validacion.error || 'Token de activación persistido inválido o expirado.';
+      }
+    }
+
+    const estado = obtenerEstadoLicencia({
+      deviceId,
+      trialStartDate,
+      licenseToken,
+      licensePayload: resolvedPayload,
+      now
+    });
+
+    return {
+      ...estado,
+      payload: resolvedPayload,
+      payloadActualizado,
+      tokenInvalidoError
+    };
+  }
+
+  /**
    * Genera el HTML responsivo para el indicador de licencia en el header.
    * Totalmente visible en iPhone y dispositivos móviles en modo vertical (sin hidden sm:flex),
    * adaptando el texto con clases responsivas compactas para evitar desbordes.
@@ -319,8 +378,9 @@
     if (!status) return '';
 
     if (status.licenciado) {
+      const badgeTitle = status.label || 'Licencia Personal Activa';
       return `
-        <div class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-sm cursor-pointer hover:opacity-90 transition-opacity flex-shrink-0" data-nav-view="settings" title="Licencia Personal Activa">
+        <div class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-sm cursor-pointer hover:opacity-90 transition-opacity flex-shrink-0" data-nav-view="settings" title="${badgeTitle}">
           <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0"></i>
           <span class="hidden sm:inline">Licencia Activa</span>
           <span class="sm:hidden">Activa</span>
@@ -361,6 +421,7 @@
     generarTokenLicencia,
     validarTokenLicencia,
     obtenerEstadoLicencia,
+    resolverEstadoLicenciaPersistida,
     generarHtmlBadgeLicencia
   };
 }));

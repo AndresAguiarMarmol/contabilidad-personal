@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Corrección de Persistencia de Licencia al Recargar y Reporte de Errores (Spec 064):**
+  - **Causa Raíz Resuelta:** En `initLicensing()` (`assets/js/app.js`), la app leía únicamente `Storage.getLicenseToken()` y lo enviaba como `{ trialStartDate, token, deviceId }` a `LicenseManager.obtenerEstadoLicencia()`, el cual evalúa exclusivamente `licensePayload`. Como nunca leía `Storage.getLicensePayload()` ni re-validaba el token al iniciar, toda licencia activada se perdía inmediatamente al recargar o reabrir la PWA y regresaba a estado Trial/Expirado.
+  - **Resolución y Auto-reparación Criptográfica (`LicenseManager.resolverEstadoLicenciaPersistida`):** Nuevo método asíncrono en `assets/js/license.js` que re-verifica el token persistido contra el `deviceId` actual al arrancar, auto-repara `Storage.saveLicensePayload(payload)` (incluso si solo existía `finance_license_token` de activaciones previas), y descarta payloads obsoletos si el token expiró o pertenece a otro dispositivo. `initLicensing()` además realiza una pre-evaluación sincrónica inmediata cuando existe payload local para evitar cualquier destello de "Trial" en la cabecera.
+  - **Blindaje de Validación y Errores Visibles:** `validarTokenLicencia()` depura caracteres Unicode invisibles frecuentes al copiar desde WhatsApp (`\u200B-\u200F`, `\uFEFF`). `obtenerEstadoLicencia()` normaliza `exp` numérico y verifica coincidencia de `deviceId`. Los formularios `#form-settings-activate-license` y `#form-trial-lock-activate` ahora muestran el motivo real (`res.error || res.razon`) con toast `"error"` (corrigiendo `"danger"` / `res.razon`) y construyen `licenseStatus` mediante `LicenseManager.obtenerEstadoLicencia(...)`, desplegando la vigencia exacta (`Licencia Vitalicia Activa` o `Licencia Activa (Nd)`) en Configuración.
+  - Suite de pruebas TDD Red-Green en `tests/license-persistence-activation.test.js` (5/5 pruebas aprobadas; 327/327 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Partidas de Movimientos Split Basadas en Cuentas Válidas del Plan Contable (Spec 063):**
   - **Eliminación de Concepto Libre `"Aspiradora..."` en Split:** En `renderSplitLines()` (`assets/js/app.js`), se eliminó el campo de texto libre `"Concepto (ej. Aspiradora, TV...)"` y se promueve como campo principal (`flex-1`) el selector de **Cuenta del Plan Contable** (`.split-select-target`), acompañado del monto y el botón eliminar.
   - **Priorización y Limpieza Contable (`getSplitTargetOptionsHtml`):** Muestra en primer lugar las cuentas válidas del Plan Contable (Gastos Clase 5 + Bienes y Activos Fijos Clase 1.3 para gastos; Ingresos Clase 4 para ingresos), incluyendo subcuentas personalizadas indentadas con `↳`, sin códigos numéricos en pantalla (Spec 055) y respetando el idioma activo (Spec 062). Las cuentas financieras/tesorería quedan al final como grupo opcional.
@@ -430,6 +436,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-05 — Spec 064: Corrección de Persistencia de Licencia al Recargar y Reporte de Errores (SDD):**
+  - Creada especificación formal `specs/064-fix-license-persistence-activation/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/license-persistence-activation.test.js` (5 pruebas unitarias cubriendo restauración de licencia perpetua y anual al recargar sin `licensePayload`, rechazo de token de otro dispositivo, soporte de `exp` en string numérico, limpieza de caracteres invisibles de WhatsApp y verificación de `initLicensing()`/`res.error` en `app.js`, alcanzando 327/327 pruebas totales en verde).
+  - Actualizado `assets/js/license.js`: Saneamiento de caracteres invisibles Unicode (`[\u200B-\u200F\uFEFF]`) en `validarTokenLicencia()`, validación de `deviceId` y coerción numérica de `exp` en `obtenerEstadoLicencia()`, y nuevo método `resolverEstadoLicenciaPersistida()`.
+  - Actualizado `assets/js/app.js`: Corrección de `initLicensing()` para leer `getLicenseToken()` y `getLicensePayload()` y re-validar/auto-reparar al arrancar sin parpadeo visual; corrección de reportes de error (`res.error`, toast `"error"`) y cálculo consistente de `licenseStatus` en `#form-settings-activate-license`, `#form-trial-lock-activate` y `renderLicenseSettings()`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v49`.
 
 - **2026-12-05 — Spec 063: Partidas de Movimientos Split Basadas en Cuentas Válidas del Plan Contable (SDD):**
   - Creada especificación formal `specs/063-split-partidas-plan-contable/spec.md` (formato EARS).

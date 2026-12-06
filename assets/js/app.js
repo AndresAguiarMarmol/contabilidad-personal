@@ -7594,13 +7594,43 @@
 
     const deviceId = getOrInitDeviceId();
     const trialStartDate = getOrInitTrialStartDate();
-    const token = Storage && Storage.getLicenseToken ? Storage.getLicenseToken() : null;
+    const licenseToken = Storage && Storage.getLicenseToken ? Storage.getLicenseToken() : null;
+    const storedPayload = Storage && Storage.getLicensePayload ? Storage.getLicensePayload() : null;
 
-    licenseStatus = await LicenseManager.obtenerEstadoLicencia({
-      trialStartDate,
-      token,
-      deviceId
-    });
+    // Pre-evaluación sincrónica inmediata para evitar destello de "Trial" si la licencia ya está guardada
+    if (storedPayload) {
+      licenseStatus = LicenseManager.obtenerEstadoLicencia({
+        deviceId,
+        trialStartDate,
+        licenseToken,
+        licensePayload: storedPayload
+      });
+      renderLicenseBadge();
+      renderLicenseSettings();
+    }
+
+    // Re-validación criptográfica y auto-reparación del payload desde el token persistido (Spec 064)
+    if (typeof LicenseManager.resolverEstadoLicenciaPersistida === "function") {
+      const resolved = await LicenseManager.resolverEstadoLicenciaPersistida({
+        deviceId,
+        trialStartDate,
+        licenseToken,
+        licensePayload: storedPayload
+      });
+      if (resolved.payloadActualizado && resolved.payload && Storage && Storage.saveLicensePayload) {
+        Storage.saveLicensePayload(resolved.payload);
+      } else if (licenseToken && resolved.tokenInvalidoError && Storage && Storage.saveLicensePayload) {
+        Storage.saveLicensePayload(null);
+      }
+      licenseStatus = resolved;
+    } else {
+      licenseStatus = LicenseManager.obtenerEstadoLicencia({
+        deviceId,
+        trialStartDate,
+        licenseToken,
+        licensePayload: storedPayload
+      });
+    }
 
     renderLicenseBadge();
     renderLicenseSettings();
@@ -7650,7 +7680,7 @@
 
     if (badge) {
       if (licenseStatus.licenciado) {
-        badge.textContent = "Licencia Activa";
+        badge.textContent = licenseStatus.label || "Licencia Activa";
         badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300";
       } else if (licenseStatus.expirado) {
         badge.textContent = "Trial Expirado";
@@ -7736,25 +7766,25 @@
         const deviceId = getOrInitDeviceId();
         const res = await LicenseManager.validarTokenLicencia(token, deviceId);
         if (!res.valido) {
-          showToast(res.razon || "Token de activación inválido", "danger");
+          showToast(res.error || res.razon || "Token de activación inválido", "error");
           return;
         }
 
         if (Storage && Storage.saveLicenseToken) Storage.saveLicenseToken(token);
         if (Storage && Storage.saveLicensePayload) Storage.saveLicensePayload(res.payload);
-        licenseStatus = {
-          licenciado: true,
-          diasRestantes: null,
-          expirado: false,
-          mensaje: "Licencia personal activa",
-          payload: res.payload
-        };
+        licenseStatus = LicenseManager.obtenerEstadoLicencia({
+          deviceId,
+          trialStartDate: getOrInitTrialStartDate(),
+          licenseToken: token,
+          licensePayload: res.payload
+        });
+        licenseStatus.payload = res.payload;
 
         if (input) input.value = "";
         renderLicenseBadge();
         renderLicenseSettings();
         evaluarBloqueoTrial();
-        showToast("¡Licencia activada con éxito!", "success");
+        showToast(`¡${licenseStatus.label || "Licencia activada con éxito"}!`, "success");
       });
     }
 
@@ -7777,29 +7807,31 @@
         const deviceId = getOrInitDeviceId();
         const res = await LicenseManager.validarTokenLicencia(token, deviceId);
         if (!res.valido) {
+          const errorDetalle = res.error || res.razon || "Token inválido o no corresponde a este dispositivo";
           if (errorMsg) {
-            errorMsg.textContent = res.razon || "Token inválido o no corresponde a este dispositivo";
+            errorMsg.textContent = errorDetalle;
             errorMsg.classList.remove("hidden");
           }
+          showToast(errorDetalle, "error");
           return;
         }
 
         if (errorMsg) errorMsg.classList.add("hidden");
         if (Storage && Storage.saveLicenseToken) Storage.saveLicenseToken(token);
         if (Storage && Storage.saveLicensePayload) Storage.saveLicensePayload(res.payload);
-        licenseStatus = {
-          licenciado: true,
-          diasRestantes: null,
-          expirado: false,
-          mensaje: "Licencia personal activa",
-          payload: res.payload
-        };
+        licenseStatus = LicenseManager.obtenerEstadoLicencia({
+          deviceId,
+          trialStartDate: getOrInitTrialStartDate(),
+          licenseToken: token,
+          licensePayload: res.payload
+        });
+        licenseStatus.payload = res.payload;
 
         if (input) input.value = "";
         renderLicenseBadge();
         renderLicenseSettings();
         evaluarBloqueoTrial();
-        showToast("¡ContaPersonal activado con éxito! Gracias por tu preferencia.", "success");
+        showToast(`¡ContaPro activado (${licenseStatus.label || "Licencia Activa"})!`, "success");
       });
     }
   }
