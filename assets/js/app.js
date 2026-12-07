@@ -1372,14 +1372,10 @@
       });
     });
 
-    // Vincular botones para crear nuevo movimiento en esta cuenta
+    // Vincular botones para crear nuevo movimiento en esta cuenta (Spec 066 - memoriza cuenta activa sin setTimeout)
     const setupNewTxBtn = (btnId) => {
       document.getElementById(btnId)?.addEventListener("click", () => {
-        openTransactionModal("expense");
-        setTimeout(() => {
-          const sel = document.getElementById("tx-input-account");
-          if (sel) sel.value = account.id;
-        }, 50);
+        openTransactionModal("expense", null, account.id);
       });
     };
     setupNewTxBtn("btn-account-screen-new-tx");
@@ -3278,13 +3274,35 @@
     }
   }
 
-  function openTransactionModal(initialType = "expense", txToEdit = null) {
+  function openTransactionModal(initialType = "expense", txToEdit = null, preselectedAccountId = null) {
     const modal = document.getElementById("app-modal");
     const modalTitle = document.getElementById("modal-title");
     const modalBody = document.getElementById("modal-body");
     if (!modal || !modalTitle || !modalBody) return;
 
-    modalTitle.textContent = txToEdit ? "Editar Movimiento" : "Registrar Nuevo Movimiento";
+    const accountCtx = (Calculations && typeof Calculations.resolverCuentaContextoMovimiento === "function")
+      ? Calculations.resolverCuentaContextoMovimiento({
+        preselectedAccountId,
+        currentView: state.currentView,
+        selectedAccountId: state.selectedAccountId,
+        txToEdit,
+        accounts: state.accounts
+      })
+      : {
+        accountId: txToEdit?.accountId || preselectedAccountId || (state.currentView === "account-detail" ? state.selectedAccountId : null) || state.accounts[0]?.id || null,
+        account: null,
+        isLockedContext: Boolean(!txToEdit && (preselectedAccountId || (state.currentView === "account-detail" && state.selectedAccountId))),
+        suggestedPaymentMethod: null
+      };
+
+    const defaultAccountId = accountCtx.accountId;
+    const lockedContextAccount = accountCtx.isLockedContext
+      ? (accountCtx.account || (state.accounts || []).find(a => a.id === defaultAccountId) || null)
+      : null;
+
+    modalTitle.textContent = txToEdit
+      ? "Editar Movimiento"
+      : (lockedContextAccount ? `Registrar Movimiento · ${lockedContextAccount.name}` : "Registrar Nuevo Movimiento");
 
     const today = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
       ? Calculations.obtenerFechaLocalISO()
@@ -3315,9 +3333,10 @@
       });
     }
 
-    // Generar opciones de cuenta origen
+    // Generar opciones de cuenta origen con selección inmediata de la cuenta en contexto (Spec 066)
     const accountOptions = state.accounts.map((acc) => {
-      return `<option value="${acc.id}">${acc.name} (${formatMoney(acc.currentBalance, acc.currency)})</option>`;
+      const selAttr = acc.id === defaultAccountId ? "selected" : "";
+      return `<option value="${acc.id}" ${selAttr}>${acc.name} (${formatMoney(acc.currentBalance, acc.currency)})</option>`;
     }).join("");
 
     modalBody.innerHTML = `
@@ -3369,10 +3388,20 @@
             </datalist>
           </div>
 
-          <!-- Cuenta Origen -->
+          <!-- Cuenta Origen (memorizada y fijada cuando se abre desde Detalles de Cuenta - Spec 066) -->
           <div id="col-source-account" class="space-y-1">
             <label id="lbl-source-account" class="font-semibold text-slate-700 dark:text-slate-300">Cuenta de Pago *</label>
-            <select id="tx-input-account" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            ${lockedContextAccount ? `
+              <div id="tx-locked-account-badge" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background-color: ${escapeHtml(lockedContextAccount.color || '#10b981')}"></span>
+                  <span class="font-bold text-slate-800 dark:text-slate-100 truncate" title="${escapeHtml(lockedContextAccount.name)}">${escapeHtml(lockedContextAccount.name)}</span>
+                  <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums flex-shrink-0">(${formatMoney(lockedContextAccount.currentBalance, lockedContextAccount.currency)})</span>
+                </div>
+                <button type="button" id="btn-unlock-source-account" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline flex-shrink-0">Cambiar</button>
+              </div>
+            ` : ''}
+            <select id="tx-input-account" required class="${lockedContextAccount ? 'hidden ' : ''}w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
               ${accountOptions}
             </select>
           </div>
@@ -3978,7 +4007,21 @@
     document.getElementById("btn-type-transfer")?.addEventListener("click", () => updateFormTabs("transfer"));
     document.getElementById("tx-form-cancel")?.addEventListener("click", () => modal.close());
 
-    // Inicializar estado del tab y formato de moneda del campo monto
+    // Botón opcional para desbloquear y cambiar la cuenta origen memorizada (Spec 066)
+    document.getElementById("btn-unlock-source-account")?.addEventListener("click", () => {
+      document.getElementById("tx-locked-account-badge")?.classList.add("hidden");
+      selAccount?.classList.remove("hidden");
+      selAccount?.focus();
+    });
+
+    // Inicializar estado del tab, cuenta memorizada, medio de pago sugerido y formato de moneda
+    if (selAccount && defaultAccountId) {
+      selAccount.value = defaultAccountId;
+    }
+    const defaultMethodEl = document.getElementById("tx-input-method");
+    if (!txToEdit && defaultMethodEl && accountCtx.suggestedPaymentMethod) {
+      defaultMethodEl.value = accountCtx.suggestedPaymentMethod;
+    }
     updateFormTabs(selectedType);
     updateAmountFieldForAccount();
 
@@ -7200,13 +7243,7 @@
     document.getElementById("ctx-tx-new")?.addEventListener("click", () => {
       const accId = activeContextAccountId;
       cerrarMenuContextualMovimiento();
-      openTransactionModal("expense");
-      if (accId) {
-        setTimeout(() => {
-          const sel = document.getElementById("tx-input-account");
-          if (sel) sel.value = accId;
-        }, 50);
-      }
+      openTransactionModal("expense", null, accId || null);
     });
 
     document.getElementById("ctx-tx-delete")?.addEventListener("click", () => {

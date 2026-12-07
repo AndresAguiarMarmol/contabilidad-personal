@@ -3927,6 +3927,77 @@
     };
   }
 
+  /**
+   * Resuelve la cuenta origen y el medio de pago sugerido al abrir el modal de movimiento (Spec 066).
+   * Cuando se abre desde Detalles de Cuenta (o con preselectedAccountId explícito) sin txToEdit,
+   * memoriza y fija la cuenta activa para no volver a pedirla al usuario.
+   * @param {Object} params
+   * @returns {{ accountId: string|null, account: Object|null, isLockedContext: boolean, suggestedPaymentMethod: string|null }}
+   */
+  function resolverCuentaContextoMovimiento(params = {}) {
+    const {
+      preselectedAccountId = null,
+      currentView = null,
+      selectedAccountId = null,
+      txToEdit = null,
+      accounts = []
+    } = params;
+
+    const list = Array.isArray(accounts) ? accounts : [];
+    const findAcc = (id) => (id ? list.find(a => a && a.id === id) || null : null);
+
+    const inferPaymentMethod = (acc) => {
+      if (!acc) return null;
+      if (acc.type === "credit_card") return "credit";
+      if (acc.type === "cash") return "cash";
+      if (acc.type === "bank") return "debit";
+      if (acc.type === "wallet" || acc.type === "savings") return "transfer";
+      return null;
+    };
+
+    if (txToEdit && typeof txToEdit === "object") {
+      const editAcc = findAcc(txToEdit.accountId) || list[0] || null;
+      return {
+        accountId: editAcc ? editAcc.id : (txToEdit.accountId || null),
+        account: editAcc,
+        isLockedContext: false,
+        suggestedPaymentMethod: txToEdit.paymentMethod || inferPaymentMethod(editAcc)
+      };
+    }
+
+    if (preselectedAccountId) {
+      const preAcc = findAcc(preselectedAccountId);
+      if (preAcc) {
+        return {
+          accountId: preAcc.id,
+          account: preAcc,
+          isLockedContext: true,
+          suggestedPaymentMethod: inferPaymentMethod(preAcc)
+        };
+      }
+    }
+
+    if (currentView === "account-detail" && selectedAccountId) {
+      const viewAcc = findAcc(selectedAccountId);
+      if (viewAcc) {
+        return {
+          accountId: viewAcc.id,
+          account: viewAcc,
+          isLockedContext: true,
+          suggestedPaymentMethod: inferPaymentMethod(viewAcc)
+        };
+      }
+    }
+
+    const fallbackAcc = list[0] || null;
+    return {
+      accountId: fallbackAcc ? fallbackAcc.id : null,
+      account: fallbackAcc,
+      isLockedContext: false,
+      suggestedPaymentMethod: inferPaymentMethod(fallbackAcc)
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -3953,6 +4024,7 @@
     filtrarTransacciones,
     generarTransaccionesCSV,
     obtenerMovimientosDeCuenta,
+    resolverCuentaContextoMovimiento,
     calcularResumenCuenta,
     clasificarPlanDeCuentas,
     normalizarProveedor,

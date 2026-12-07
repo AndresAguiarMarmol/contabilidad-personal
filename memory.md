@@ -66,6 +66,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Memorización de Cuenta Activa al Crear Movimiento desde Detalles de Cuenta (Spec 066):**
+  - **Resolución Pura del Contexto (`Calculations.resolverCuentaContextoMovimiento`):** Función pura en `assets/js/financeCalculations.js` que determina la cuenta inicial, el indicador `isLockedContext` y el medio de pago sugerido (`credit` para `credit_card`, `cash` para `cash`, `debit` para `bank`, `transfer` para `wallet`/`savings`). Prioridad: `txToEdit` (edición libre) > `preselectedAccountId` (explícito) > vista activa `account-detail` (`state.selectedAccountId`) > primera cuenta.
+  - **UX Sin Selector Redundante en Detalles de Cuenta (`assets/js/app.js`):** Al abrir `openTransactionModal(initialType, txToEdit, preselectedAccountId)` desde Detalles de Cuenta (botón *"Nuevo Movimiento en esta Cuenta"*, estado vacío, menú contextual o botón rápido superior mientras `state.currentView === "account-detail"`), se eliminan los hacks `setTimeout(..., 50)`, se preselecciona la cuenta de inmediato con `<option ... selected>`, se adapta el título (`Registrar Movimiento · <Cuenta>`), se oculta el desplegable redundante mostrando la tarjeta fija `#tx-locked-account-badge` con botón discreto *"Cambiar"* (`#btn-unlock-source-account`), se sugiere automáticamente el medio de pago acorde al tipo de cuenta y se actualiza al instante la moneda/precisión del campo Monto.
+  - Suite TDD Red-Green en `tests/account-detail-remember-source-account.test.js` (4/4 pruebas aprobadas; 336/336 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Precisión de hasta 8 Decimales para Cuentas y Movimientos en BTC (Spec 065):**
   - **Eliminación de Bloqueo `>= 1` en Formularios (`assets/js/app.js`):** Reemplazado `min="1"` y `min="0.01"` por `min="0.00000001"` (`step="any"`, 1 satoshi) en `#tx-input-amount`, `.split-input-amount`, `#tx-fx-to-amount`, `#budget-input-limit`, `#goal-input-target` y `#contribute-input-amount`. En `openTransactionModal()`, `updateAmountFieldForAccount()` adapta dinámicamente la etiqueta (`Monto Total (BTC · hasta 8 dec.) *`) y placeholder (`Ej. 0.00050000`) según la moneda de la cuenta seleccionada.
   - **Utilidades Puras Cripto y Exactitud al Satoshi (`assets/js/financeCalculations.js`):** Incorporadas `esMonedaCrypto()`, `obtenerDecimalesMoneda()`, `normalizarMontoMoneda()` (redondeo `1e8` libre de deriva IEEE-754) y `formatearInputDecimal()` (evita notación científica `"1e-8"` en inputs y displays). `recalcularBalancesCuentas()`, `aplicarTransaccionEnCuentas()`, `aplicarMovimientoSplitEnCuentas()`, `validarMovimientoSplit()` (diferencia con precisión `1e-8`) y `calcularConversionMoneda()` (8 decimales cuando destino es cripto, exponiendo `targetAmount` y alias `toAmount`) operan con exactitud hasta 8 decimales.
@@ -442,6 +447,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-07 — Spec 066: Memorizar y Fijar Cuenta Activa al Crear Movimiento desde Detalles de Cuenta (SDD):**
+  - Creada especificación formal `specs/066-account-detail-remember-source-account/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/account-detail-remember-source-account.test.js` (4 pruebas unitarias verificando memorización desde botón de detalle y vista activa `account-detail`, selector editable en Dashboard/edición, sugerencia de medio de pago por tipo de cuenta y contrato de `openTransactionModal`/`#tx-locked-account-badge`, alcanzando 336/336 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Nueva función pura `resolverCuentaContextoMovimiento()`.
+  - Actualizado `assets/js/app.js`: `openTransactionModal(initialType, txToEdit, preselectedAccountId)` memoriza y fija la cuenta activa mediante `#tx-locked-account-badge` con enlace opcional `#btn-unlock-source-account` ("Cambiar"), preselecciona el medio de pago y elimina los `setTimeout(..., 50)` de `renderAccountDetailView()` y `#ctx-tx-new`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v51`.
 
 - **2026-12-07 — Spec 065: Precisión de hasta 8 Decimales para Cuentas y Movimientos en BTC (SDD):**
   - Creada especificación formal `specs/065-btc-eight-decimals-precision/spec.md` (formato EARS).
