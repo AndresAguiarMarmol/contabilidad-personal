@@ -283,6 +283,69 @@
   }
 
   /**
+   * Determina si un código de moneda corresponde a una criptomoneda (Spec 065)
+   * @param {string} currencyCode
+   * @param {Array} [currenciesList]
+   * @returns {boolean}
+   */
+  function esMonedaCrypto(currencyCode, currenciesList = []) {
+    const code = String(currencyCode || "").trim().toUpperCase();
+    if (!code) return false;
+    if (code === "BTC" || code === "ETH" || code === "SAT" || code === "LTC" || code === "SOL") {
+      return true;
+    }
+    if (Array.isArray(currenciesList)) {
+      const found = currenciesList.find(c => c && String(c.code || "").trim().toUpperCase() === code);
+      if (found && found.isCrypto) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Retorna la precisión decimal recomendada para una moneda (8 para BTC/crypto, 0 para CLP/COP/JPY, 2 estándar) (Spec 065)
+   * @param {string} currencyCode
+   * @param {Array} [currenciesList]
+   * @returns {number}
+   */
+  function obtenerDecimalesMoneda(currencyCode, currenciesList = []) {
+    const code = String(currencyCode || "").trim().toUpperCase();
+    if (esMonedaCrypto(code, currenciesList)) return 8;
+    const zeroDecimalCodes = new Set(["CLP", "COP", "PYG", "JPY", "KRW"]);
+    if (zeroDecimalCodes.has(code)) return 0;
+    return 2;
+  }
+
+  /**
+   * Normaliza un monto eliminando ruido de punto flotante binario preservando hasta 8 decimales (satoshis) (Spec 065)
+   * @param {number|string} monto
+   * @param {string} [currencyCode]
+   * @param {Array} [currenciesList]
+   * @returns {number}
+   */
+  function normalizarMontoMoneda(monto, currencyCode = null, currenciesList = []) {
+    const num = Number(monto);
+    if (!Number.isFinite(num)) return 0;
+    const factor = 1e8;
+    const rounded = Math.round((num + Number.EPSILON * (num >= 0 ? 1 : -1)) * factor) / factor;
+    return Object.is(rounded, -0) ? 0 : rounded;
+  }
+
+  /**
+   * Convierte un número decimal a cadena plana sin notación científica (evita "1e-8" en inputs de 1 satoshi) (Spec 065)
+   * @param {number|string} valor
+   * @param {number} [maxDecimals=8]
+   * @returns {string}
+   */
+  function formatearInputDecimal(valor, maxDecimals = 8) {
+    if (valor === null || valor === undefined || valor === "") return "";
+    const num = Number(valor);
+    if (!Number.isFinite(num)) return "";
+    if (num === 0) return "0";
+    const dec = Math.max(0, Math.min(8, Number(maxDecimals) || 8));
+    return num.toFixed(dec).replace(/\.?0+$/, "");
+  }
+
+  /**
    * Valida los campos obligatorios de un movimiento financiero (RF-4)
    * @param {Object} tx 
    * @returns {{ valida: boolean, error?: string }}
@@ -916,21 +979,21 @@
 
       if (tx.type === "expense") {
         if (updated.id === tx.accountId) {
-          updated.currentBalance = (Number(updated.currentBalance) || 0) - amount;
+          updated.currentBalance = normalizarMontoMoneda((Number(updated.currentBalance) || 0) - amount, updated.currency);
         }
       } else if (tx.type === "income") {
         if (updated.id === tx.accountId) {
-          updated.currentBalance = (Number(updated.currentBalance) || 0) + amount;
+          updated.currentBalance = normalizarMontoMoneda((Number(updated.currentBalance) || 0) + amount, updated.currency);
         }
       } else if (tx.type === "transfer") {
         if (updated.id === tx.accountId) {
-          updated.currentBalance = (Number(updated.currentBalance) || 0) - amount;
+          updated.currentBalance = normalizarMontoMoneda((Number(updated.currentBalance) || 0) - amount, updated.currency);
         }
         if (updated.id === tx.toAccountId) {
           const credited = tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))
             ? Number(tx.toAmount)
             : amount;
-          updated.currentBalance = (Number(updated.currentBalance) || 0) + credited;
+          updated.currentBalance = normalizarMontoMoneda((Number(updated.currentBalance) || 0) + credited, updated.currency);
         }
       }
 
@@ -1008,6 +1071,7 @@
       return {
         sourceAmount: amt,
         targetAmount: amt,
+        toAmount: amt,
         effectiveRate: 1.0,
         fromCurrency: fromUpper,
         toCurrency: toUpper
@@ -1046,10 +1110,16 @@
       effectiveRate = rateFrom / rateTo;
     }
 
+    const targetDecimals = esMonedaCrypto(toUpper, currList) ? 8 : 4;
+    const rateDecimals = (esMonedaCrypto(fromUpper, currList) || esMonedaCrypto(toUpper, currList) || effectiveRate < 1) ? 8 : 4;
+    const targetRounded = Number(targetAmount.toFixed(targetDecimals));
+    const rateRounded = Number(effectiveRate.toFixed(rateDecimals));
+
     return {
       sourceAmount: amt,
-      targetAmount: Number(targetAmount.toFixed(4)),
-      effectiveRate: Number(effectiveRate.toFixed(4)),
+      targetAmount: targetRounded,
+      toAmount: targetRounded,
+      effectiveRate: rateRounded,
       fromCurrency: fromUpper,
       toCurrency: toUpper
     };
@@ -1164,19 +1234,19 @@
       sumLines += lineAmount;
     }
 
-    const difference = Math.round((totalAmount - sumLines) * 100) / 100;
-    if (Math.abs(difference) > 0.001) {
+    const difference = Math.round((totalAmount - sumLines) * 1e8) / 1e8;
+    if (Math.abs(difference) >= 1e-8) {
       return {
         valida: false,
-        error: `La suma de las partidas (${sumLines}) no cuadra con el monto total (${totalAmount}). Diferencia: ${difference}.`,
-        sumLines,
+        error: `La suma de las partidas (${formatearInputDecimal(sumLines, 8)}) no cuadra con el monto total (${formatearInputDecimal(totalAmount, 8)}). Diferencia: ${formatearInputDecimal(difference, 8)}.`,
+        sumLines: normalizarMontoMoneda(sumLines),
         difference
       };
     }
 
     return {
       valida: true,
-      sumLines,
+      sumLines: normalizarMontoMoneda(sumLines),
       difference: 0
     };
   }
@@ -1216,7 +1286,7 @@
         const delta = balanceDeltas.get(acc.id);
         return {
           ...acc,
-          currentBalance: (Number(acc.currentBalance) || 0) + delta
+          currentBalance: normalizarMontoMoneda((Number(acc.currentBalance) || 0) + delta, acc.currency)
         };
       }
       return { ...acc };
@@ -3817,7 +3887,7 @@
 
       return {
         ...acc,
-        currentBalance: balance
+        currentBalance: normalizarMontoMoneda(balance, acc.currency)
       };
     });
   }
@@ -3906,6 +3976,10 @@
     purgarMovimientosDeCuenta,
     CURRENCIES_CATALOG_GLOBAL,
     CURRENCIES_BASE,
+    esMonedaCrypto,
+    obtenerDecimalesMoneda,
+    normalizarMontoMoneda,
+    formatearInputDecimal,
     obtenerMonedaBase,
     establecerMonedaBase,
     validarMoneda,

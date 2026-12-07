@@ -87,20 +87,30 @@
     const zeroDecimalCodes = new Set(["CLP", "COP", "PYG", "JPY", "KRW"]);
     const locale = code === "CLP" ? "es-CL" : getActiveLocale();
 
+    const formatPlainDecimal = (val) => {
+      if (Calculations && typeof Calculations.formatearInputDecimal === "function") {
+        return Calculations.formatearInputDecimal(val, 8);
+      }
+      const num = Number(val || 0);
+      if (!Number.isFinite(num) || num === 0) return "0";
+      return num.toFixed(8).replace(/\.?0+$/, "");
+    };
+
     let maxDigits = 2;
     if (zeroDecimalCodes.has(code)) {
       maxDigits = 0;
     } else if (esCrypto) {
       maxDigits = 8;
     } else {
-      const strVal = String(amount || 0);
+      const strVal = formatPlainDecimal(amount || 0);
       const decPart = strVal.includes(".") ? strVal.split(".")[1] : "";
       maxDigits = decPart.length > 2 ? Math.min(8, decPart.length) : 2;
     }
 
     if (esCrypto) {
       const symbol = curr ? curr.symbol : `${code} `;
-      const decLen = (String(amount || 0).split(".")[1] || "").length;
+      const plainStr = formatPlainDecimal(amount || 0);
+      const decLen = (plainStr.split(".")[1] || "").length;
       const minDigits = Math.min(maxDigits, Math.max(2, decLen));
       const numStr = new Intl.NumberFormat(locale, {
         maximumFractionDigits: maxDigits,
@@ -771,6 +781,7 @@
         const amountColor = isIncome ? "text-emerald-600 dark:text-emerald-400" : isTransfer ? "text-blue-600 dark:text-blue-400" : "text-rose-600 dark:text-rose-400";
         const splitBadge = isSplit ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300">Split (${tx.splitLines.length})</span>` : '';
 
+        const txAcc = (state.accounts || []).find(a => a.id === tx.accountId);
         return `
           <div class="py-2.5 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
@@ -783,7 +794,7 @@
               </div>
             </div>
             <p class="text-xs font-bold tabular-nums ${amountColor}">
-              ${isIncome ? '+' : isTransfer ? '↔' : '-'}${formatMoney(tx.amount)}
+              ${isIncome ? '+' : isTransfer ? '↔' : '-'}${formatMoney(tx.amount, txAcc?.currency)}
             </p>
           </div>
         `;
@@ -1102,6 +1113,9 @@
           isAbono = false;
         } else if (tx.type === "transfer") {
           isAbono = tx.toAccountId === account.id;
+          if (isAbono && tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))) {
+            displayAmount = Number(tx.toAmount);
+          }
           relLabel = isAbono ? "Transferencia Recibida (+)" : "Transferencia Enviada (-)";
         }
 
@@ -1119,7 +1133,7 @@
           return `
                           <div class="flex items-center justify-between text-slate-600 dark:text-slate-300 ${isThisAcc ? 'font-bold text-emerald-600 dark:text-emerald-400' : ''}">
                             <span>• ${l.description || 'Partida'} ${isThisAcc ? '⭐ (Asignado a esta cuenta)' : ''}</span>
-                            <span class="tabular-nums font-semibold">${formatMoney(l.amount)}</span>
+                            <span class="tabular-nums font-semibold">${formatMoney(l.amount, account.currency)}</span>
                           </div>
                         `;
         }).join("")}
@@ -1155,7 +1169,7 @@
                       </td>
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${tx.category}</td>
                       <td class="py-3 px-4 text-right font-bold tabular-nums ${isAbono ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} whitespace-nowrap text-sm">
-                        ${isAbono ? '+' : '-'}${formatMoney(displayAmount)}
+                        ${isAbono ? '+' : '-'}${formatMoney(displayAmount, account.currency)}
                       </td>
                       <td class="py-3 px-4 text-center whitespace-nowrap">
                         <button type="button" class="btn-tx-actions-menu p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Opciones del movimiento" data-tx-id="${escapeHtml(tx.id)}">
@@ -3227,7 +3241,8 @@
     if (!tx) return;
 
     const desc = tx.description || "este movimiento";
-    const monto = formatMoney(tx.amount);
+    const txAcc = (state.accounts || []).find(a => a.id === tx.accountId);
+    const monto = formatMoney(tx.amount, txAcc?.currency);
     const mensaje = `¿Estás seguro de que deseas eliminar el movimiento "${desc}" (${monto})?\n\nLos saldos de las cuentas afectadas y presupuestos mensuales serán recalculados automáticamente.`;
 
     if (confirm(mensaje)) {
@@ -3326,8 +3341,8 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <!-- Monto -->
           <div class="space-y-1">
-            <label class="font-semibold text-slate-700 dark:text-slate-300">Monto Total ($) *</label>
-            <input type="number" id="tx-input-amount" min="1" step="any" placeholder="Ej. 1000000" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <label id="lbl-tx-amount" class="font-semibold text-slate-700 dark:text-slate-300">Monto Total ($) *</label>
+            <input type="number" id="tx-input-amount" min="0.00000001" step="any" placeholder="Ej. 100000 o 0.00050000" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
 
           <!-- Fecha -->
@@ -3391,7 +3406,7 @@
                   <span>Monto a Acreditar</span>
                   <span id="tx-fx-dest-curr" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">CLP</span>
                 </label>
-                <input type="number" id="tx-fx-to-amount" step="any" min="0.01" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <input type="number" id="tx-fx-to-amount" step="any" min="0.00000001" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
               </div>
             </div>
             <p class="text-[10px] text-amber-700/80 dark:text-amber-400/80">
@@ -3666,13 +3681,18 @@
 
       const conv = Calculations && Calculations.calcularConversionMoneda
         ? Calculations.calcularConversionMoneda(amountVal, sourceCurr, destCurr, state.currencies)
-        : { toAmount: amountVal, effectiveRate: 1 };
+        : { targetAmount: amountVal, toAmount: amountVal, effectiveRate: 1 };
+
+      const targetConverted = conv.targetAmount !== undefined ? conv.targetAmount : conv.toAmount;
+      const formatDec = (v) => (Calculations && typeof Calculations.formatearInputDecimal === "function")
+        ? Calculations.formatearInputDecimal(v, 8)
+        : String(v ?? "");
 
       if (rateInput && (!document.activeElement || document.activeElement !== rateInput)) {
-        rateInput.value = conv.effectiveRate > 0 ? conv.effectiveRate : 1;
+        rateInput.value = conv.effectiveRate > 0 ? formatDec(conv.effectiveRate) : "1";
       }
       if (toAmountInput && (!document.activeElement || document.activeElement !== toAmountInput)) {
-        toAmountInput.value = conv.toAmount;
+        toAmountInput.value = targetConverted > 0 ? formatDec(targetConverted) : (targetConverted || "");
       }
       safeRenderIcons();
     }
@@ -3753,13 +3773,16 @@
 
       container.innerHTML = splitLines.map((line, idx) => {
         const canDelete = splitLines.length > 2;
+        const formattedLineAmt = (line.amount !== "" && line.amount !== null && line.amount !== undefined)
+          ? ((Calculations && typeof Calculations.formatearInputDecimal === "function") ? Calculations.formatearInputDecimal(line.amount, 8) : line.amount)
+          : "";
         return `
           <div class="split-line-row flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 text-xs" data-line-index="${idx}">
             <span class="w-5 text-[10px] font-bold text-slate-400 text-center sm:text-left">#${idx + 1}</span>
             <select data-field="target" aria-label="Cuenta del Plan Contable" class="split-select-target flex-1 min-w-0 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500">
               ${getSplitTargetOptionsHtml(line.target, originId)}
             </select>
-            <input type="number" min="1" step="any" value="${line.amount || ''}" placeholder="Monto" data-field="amount" class="split-input-amount w-full sm:w-28 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <input type="number" min="0.00000001" step="any" value="${formattedLineAmt}" placeholder="Monto" data-field="amount" class="split-input-amount w-full sm:w-28 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500">
             <button type="button" data-del-index="${idx}" ${canDelete ? '' : 'disabled'} class="btn-del-split p-1.5 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors self-end sm:self-center" title="${canDelete ? 'Eliminar partida' : 'Se requieren al menos 2 partidas'}">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -3772,10 +3795,13 @@
       attachSplitLineEvents();
     }
 
-    // Actualizador reactivo de la barra de cuadratura contable (RF-2)
+    // Actualizador reactivo de la barra de cuadratura contable (RF-2 & Spec 065)
     function updateSplitBalanceBar() {
       const bar = document.getElementById("tx-split-balance-bar");
       if (!bar) return;
+
+      const sourceAcc = (state.accounts || []).find(a => a.id === selAccount?.value);
+      const activeCurr = sourceAcc ? sourceAcc.currency : null;
 
       const totalAmount = Number(amountInput?.value) || 0;
       let sumLines = 0;
@@ -3783,23 +3809,23 @@
         sumLines += Number(l.amount) || 0;
       });
 
-      const difference = Math.round((totalAmount - sumLines) * 100) / 100;
+      const difference = Math.round((totalAmount - sumLines) * 1e8) / 1e8;
 
       let statusBadge = "";
       if (totalAmount === 0 && sumLines === 0) {
         statusBadge = `<span class="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500">Ingresa los montos</span>`;
-      } else if (Math.abs(difference) <= 0.001 && totalAmount > 0) {
+      } else if (Math.abs(difference) < 1e-8 && totalAmount > 0) {
         statusBadge = `<span class="px-2.5 py-1 rounded font-bold text-[11px] bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center gap-1"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Cuadrado exacto</span>`;
       } else if (difference > 0) {
-        statusBadge = `<span class="px-2.5 py-1 rounded font-bold text-[11px] bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 flex items-center gap-1"><i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Faltan ${formatMoney(difference)}</span>`;
+        statusBadge = `<span class="px-2.5 py-1 rounded font-bold text-[11px] bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 flex items-center gap-1"><i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Faltan ${formatMoney(difference, activeCurr)}</span>`;
       } else {
-        statusBadge = `<span class="px-2.5 py-1 rounded font-bold text-[11px] bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Excedido por ${formatMoney(Math.abs(difference))}</span>`;
+        statusBadge = `<span class="px-2.5 py-1 rounded font-bold text-[11px] bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Excedido por ${formatMoney(Math.abs(difference), activeCurr)}</span>`;
       }
 
       bar.innerHTML = `
         <div class="flex items-center gap-3">
-          <div><span class="text-slate-400">Total Cabecera:</span> <strong class="text-slate-800 dark:text-slate-200 tabular-nums">${formatMoney(totalAmount)}</strong></div>
-          <div><span class="text-slate-400">Desglosado:</span> <strong class="text-slate-800 dark:text-slate-200 tabular-nums">${formatMoney(sumLines)}</strong></div>
+          <div><span class="text-slate-400">Total Cabecera:</span> <strong class="text-slate-800 dark:text-slate-200 tabular-nums">${formatMoney(totalAmount, activeCurr)}</strong></div>
+          <div><span class="text-slate-400">Desglosado:</span> <strong class="text-slate-800 dark:text-slate-200 tabular-nums">${formatMoney(sumLines, activeCurr)}</strong></div>
         </div>
         <div>${statusBadge}</div>
       `;
@@ -3874,6 +3900,26 @@
       renderSplitLines();
     });
 
+    // Adaptar etiqueta y placeholder del monto según moneda de la cuenta (Spec 065 - BTC 8 decimales)
+    function updateAmountFieldForAccount() {
+      const lblAmount = document.getElementById("lbl-tx-amount");
+      const acc = (state.accounts || []).find(a => a.id === selAccount?.value);
+      const currCode = (acc?.currency || getActiveBaseCurrencyCode() || "USD").toUpperCase();
+      const isCrypto = (Calculations && typeof Calculations.esMonedaCrypto === "function")
+        ? Calculations.esMonedaCrypto(currCode, state.currencies)
+        : (currCode === "BTC" || currCode === "ETH" || currCode === "SAT");
+      if (lblAmount) {
+        lblAmount.textContent = isCrypto
+          ? `Monto Total (${currCode} · hasta 8 dec.) *`
+          : `Monto Total (${currCode}) *`;
+      }
+      if (amountInput) {
+        amountInput.min = "0.00000001";
+        amountInput.step = "any";
+        amountInput.placeholder = isCrypto ? "Ej. 0.00050000" : "Ej. 100000";
+      }
+    }
+
     // Escuchar cambios en el monto total para actualizar la barra en tiempo real o la conversión
     amountInput?.addEventListener("input", () => {
       if (isSplitActive) updateSplitBalanceBar();
@@ -3881,6 +3927,7 @@
     });
 
     selAccount?.addEventListener("change", () => {
+      updateAmountFieldForAccount();
       if (selectedType === "transfer") updateDestinationAccounts();
       if (isSplitActive) renderSplitLines();
     });
@@ -3889,7 +3936,7 @@
       if (selectedType === "transfer") updateCurrencyConversionUI();
     });
 
-    // Eventos de edición recíproca en el panel multidivisa (Spec 018)
+    // Eventos de edición recíproca en el panel multidivisa (Spec 018 & Spec 065)
     const fxRateInput = document.getElementById("tx-fx-rate");
     const fxToAmountInput = document.getElementById("tx-fx-to-amount");
 
@@ -3902,8 +3949,13 @@
 
       const conv = Calculations && Calculations.calcularConversionMoneda
         ? Calculations.calcularConversionMoneda(amountVal, sourceAcc.currency, destAcc.currency, state.currencies, customRate)
-        : { toAmount: amountVal * customRate };
-      if (fxToAmountInput) fxToAmountInput.value = conv.toAmount;
+        : { targetAmount: amountVal * customRate, toAmount: amountVal * customRate };
+      const targetVal = conv.targetAmount !== undefined ? conv.targetAmount : conv.toAmount;
+      if (fxToAmountInput) {
+        fxToAmountInput.value = (Calculations && typeof Calculations.formatearInputDecimal === "function")
+          ? Calculations.formatearInputDecimal(targetVal, 8)
+          : targetVal;
+      }
     });
 
     fxToAmountInput?.addEventListener("input", () => {
@@ -3912,8 +3964,12 @@
       const sourceAcc = (state.accounts || []).find(a => a.id === selAccount?.value);
       const destAcc = (state.accounts || []).find(a => a.id === selToAccount?.value);
       if (amountVal > 0 && customToAmount > 0 && sourceAcc && destAcc) {
-        const impliedRate = Number((customToAmount / amountVal).toFixed(6));
-        if (fxRateInput) fxRateInput.value = impliedRate;
+        const impliedRate = Number((customToAmount / amountVal).toFixed(8));
+        if (fxRateInput) {
+          fxRateInput.value = (Calculations && typeof Calculations.formatearInputDecimal === "function")
+            ? Calculations.formatearInputDecimal(impliedRate, 8)
+            : impliedRate;
+        }
       }
     });
 
@@ -3922,11 +3978,18 @@
     document.getElementById("btn-type-transfer")?.addEventListener("click", () => updateFormTabs("transfer"));
     document.getElementById("tx-form-cancel")?.addEventListener("click", () => modal.close());
 
-    // Inicializar estado del tab
+    // Inicializar estado del tab y formato de moneda del campo monto
     updateFormTabs(selectedType);
+    updateAmountFieldForAccount();
 
     if (txToEdit) {
-      if (amountInput) amountInput.value = txToEdit.amount || "";
+      if (amountInput) {
+        amountInput.value = (txToEdit.amount !== undefined && txToEdit.amount !== null && txToEdit.amount !== "")
+          ? ((Calculations && typeof Calculations.formatearInputDecimal === "function")
+            ? Calculations.formatearInputDecimal(txToEdit.amount, 8)
+            : txToEdit.amount)
+          : "";
+      }
       const dateEl = document.getElementById("tx-input-date");
       if (dateEl && txToEdit.date) dateEl.value = txToEdit.date.slice(0, 10);
       const descEl = document.getElementById("tx-input-desc");
@@ -3934,6 +3997,7 @@
       const supplierEl = document.getElementById("tx-input-supplier");
       if (supplierEl && txToEdit.supplier) supplierEl.value = txToEdit.supplier;
       if (selAccount && txToEdit.accountId) selAccount.value = txToEdit.accountId;
+      updateAmountFieldForAccount();
       const methodEl = document.getElementById("tx-input-method");
       if (methodEl && txToEdit.paymentMethod) methodEl.value = txToEdit.paymentMethod;
 
@@ -3943,8 +4007,16 @@
         updateCurrencyConversionUI();
         const fxRate = document.getElementById("tx-fx-rate");
         const fxToAmount = document.getElementById("tx-fx-to-amount");
-        if (fxRate && txToEdit.exchangeRate) fxRate.value = txToEdit.exchangeRate;
-        if (fxToAmount && txToEdit.toAmount) fxToAmount.value = txToEdit.toAmount;
+        if (fxRate && txToEdit.exchangeRate) {
+          fxRate.value = (Calculations && typeof Calculations.formatearInputDecimal === "function")
+            ? Calculations.formatearInputDecimal(txToEdit.exchangeRate, 8)
+            : txToEdit.exchangeRate;
+        }
+        if (fxToAmount && txToEdit.toAmount) {
+          fxToAmount.value = (Calculations && typeof Calculations.formatearInputDecimal === "function")
+            ? Calculations.formatearInputDecimal(txToEdit.toAmount, 8)
+            : txToEdit.toAmount;
+        }
       } else if (!isSplitActive) {
         if (selCategory && txToEdit.category) {
           selCategory.value = txToEdit.category;
@@ -4236,13 +4308,21 @@
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
 
-      const amountVal = Number(document.getElementById("tx-input-amount")?.value);
+      const rawAmountVal = Number(document.getElementById("tx-input-amount")?.value);
       const dateVal = document.getElementById("tx-input-date")?.value;
       const descVal = document.getElementById("tx-input-desc")?.value.trim();
       const supplierVal = Calculations && Calculations.normalizarProveedor
         ? Calculations.normalizarProveedor(document.getElementById("tx-input-supplier")?.value)
         : (document.getElementById("tx-input-supplier")?.value?.trim() || null);
       const accountVal = document.getElementById("tx-input-account")?.value;
+      const selectedOriginAcc = (state.accounts || []).find(a => a.id === accountVal);
+      if (isNaN(rawAmountVal) || rawAmountVal <= 0) {
+        showToast("El monto debe ser un número mayor a cero (ej. 0.00050000 BTC).", "error");
+        return;
+      }
+      const amountVal = (Calculations && typeof Calculations.normalizarMontoMoneda === "function")
+        ? Calculations.normalizarMontoMoneda(rawAmountVal, selectedOriginAcc?.currency, state.currencies)
+        : rawAmountVal;
       const toAccountVal = selectedType === "transfer" ? document.getElementById("tx-input-to-account")?.value : undefined;
       const rawCategoryVal = selectedType === "transfer" ? "Ahorro / Transferencia" : (document.getElementById("tx-input-category")?.value || "Otros");
       const methodVal = document.getElementById("tx-input-method")?.value || "credit";
@@ -4414,7 +4494,7 @@
 
         modal.close();
         renderActiveView();
-        showToast(txToEdit ? "Movimiento dividido actualizado con éxito." : `Movimiento dividido de ${formatMoney(tx.amount)} registrado con éxito (${tx.splitLines.length} partidas).`, "success");
+        showToast(txToEdit ? "Movimiento dividido actualizado con éxito." : `Movimiento dividido de ${formatMoney(tx.amount, selectedOriginAcc?.currency)} registrado con éxito (${tx.splitLines.length} partidas).`, "success");
         triggerAutoSync({ notify: false });
         return;
       }
@@ -4443,42 +4523,50 @@
 
           const conv = Calculations && Calculations.calcularConversionMoneda
             ? Calculations.calcularConversionMoneda(amountVal, sourceAcc.currency, destAcc.currency, state.currencies, customRate > 0 ? customRate : undefined)
-            : { toAmount: amountVal, effectiveRate: 1 };
+            : { targetAmount: amountVal, toAmount: amountVal, effectiveRate: 1 };
 
-          toAmountVal = customToAmount > 0 ? customToAmount : conv.toAmount;
+          const convTarget = conv.targetAmount !== undefined ? conv.targetAmount : conv.toAmount;
+          toAmountVal = customToAmount > 0 ? customToAmount : convTarget;
+          if (Calculations && typeof Calculations.normalizarMontoMoneda === "function") {
+            toAmountVal = Calculations.normalizarMontoMoneda(toAmountVal, destAcc.currency, state.currencies);
+          }
           exchangeRateVal = customRate > 0 ? customRate : conv.effectiveRate;
 
-          // Herencia de tasa hacia la tabla de monedas del sistema (Spec 018)
-          const srcCode = sourceAcc.currency || "CLP";
-          const dstCode = destAcc.currency || "CLP";
+          // Herencia de tasa hacia la tabla de monedas del sistema (Spec 018 & Spec 065)
+          const baseCode = getActiveBaseCurrencyCode();
+          const srcCode = (sourceAcc.currency || baseCode).toUpperCase();
+          const dstCode = (destAcc.currency || baseCode).toUpperCase();
           let updatedCurrencies = false;
 
-          if (srcCode === "CLP" && dstCode !== "CLP") {
+          if (srcCode === baseCode && dstCode !== baseCode) {
             if (toAmountVal > 0) {
-              const newRate = Number((amountVal / toAmountVal).toFixed(4));
-              const targetCurr = (state.currencies || []).find(c => c.code === dstCode);
+              const rawRate = amountVal / toAmountVal;
+              const newRate = Number(rawRate.toFixed(rawRate < 1 ? 8 : 4));
+              const targetCurr = (state.currencies || []).find(c => (c.code || "").toUpperCase() === dstCode);
               if (targetCurr && newRate > 0) {
                 targetCurr.rateToCLP = newRate;
                 targetCurr.updatedAt = new Date().toISOString();
                 updatedCurrencies = true;
               }
             }
-          } else if (srcCode !== "CLP" && dstCode === "CLP") {
+          } else if (srcCode !== baseCode && dstCode === baseCode) {
             if (amountVal > 0) {
-              const newRate = Number((toAmountVal / amountVal).toFixed(4));
-              const targetCurr = (state.currencies || []).find(c => c.code === srcCode);
+              const rawRate = toAmountVal / amountVal;
+              const newRate = Number(rawRate.toFixed(rawRate < 1 ? 8 : 4));
+              const targetCurr = (state.currencies || []).find(c => (c.code || "").toUpperCase() === srcCode);
               if (targetCurr && newRate > 0) {
                 targetCurr.rateToCLP = newRate;
                 targetCurr.updatedAt = new Date().toISOString();
                 updatedCurrencies = true;
               }
             }
-          } else if (srcCode !== "CLP" && dstCode !== "CLP") {
-            const srcCurrObj = (state.currencies || []).find(c => c.code === srcCode);
-            const dstCurrObj = (state.currencies || []).find(c => c.code === dstCode);
+          } else if (srcCode !== baseCode && dstCode !== baseCode) {
+            const srcCurrObj = (state.currencies || []).find(c => (c.code || "").toUpperCase() === srcCode);
+            const dstCurrObj = (state.currencies || []).find(c => (c.code || "").toUpperCase() === dstCode);
             if (srcCurrObj && dstCurrObj && toAmountVal > 0 && amountVal > 0) {
               const effectiveRate = toAmountVal / amountVal;
-              const newDstRate = Number((srcCurrObj.rateToCLP / effectiveRate).toFixed(4));
+              const rawDstRate = srcCurrObj.rateToCLP / effectiveRate;
+              const newDstRate = Number(rawDstRate.toFixed(rawDstRate < 1 ? 8 : 4));
               if (newDstRate > 0) {
                 dstCurrObj.rateToCLP = newDstRate;
                 dstCurrObj.updatedAt = new Date().toISOString();
@@ -4563,7 +4651,7 @@
         successMsg = `Transferencia de ${formatMoney(tx.amount, sourceAcc.currency)} a ${formatMoney(tx.toAmount, destAcc.currency)} ${txToEdit ? 'actualizada' : 'registrada'} con éxito.`;
       } else {
         const typeWord = tx.type === "income" ? "Ingreso" : tx.type === "transfer" ? "Transferencia" : "Gasto";
-        successMsg = `${typeWord} de ${formatMoney(tx.amount)} ${txToEdit ? 'actualizado' : 'registrado'} con éxito.`;
+        successMsg = `${typeWord} de ${formatMoney(tx.amount, selectedOriginAcc?.currency)} ${txToEdit ? 'actualizado' : 'registrado'} con éxito.`;
       }
       showToast(successMsg, "success");
       triggerAutoSync({ notify: false });
@@ -4785,7 +4873,7 @@
             <label id="acc-edit-balance-label" class="font-semibold text-slate-700 dark:text-slate-300">
               ${account.type === "credit_card" ? "Saldo Adeudado Inicial ($) *" : "Saldo Inicial ($) *"}
             </label>
-            <input type="number" id="acc-edit-input-balance" value="${account.type === 'credit_card' ? Math.abs(account.initialBalance ?? 0) : (account.initialBalance ?? 0)}" step="any" placeholder="0" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="number" id="acc-edit-input-balance" value="${(Calculations && typeof Calculations.formatearInputDecimal === 'function') ? Calculations.formatearInputDecimal(account.type === 'credit_card' ? Math.abs(account.initialBalance ?? 0) : (account.initialBalance ?? 0), 8) : (account.type === 'credit_card' ? Math.abs(account.initialBalance ?? 0) : (account.initialBalance ?? 0))}" step="any" placeholder="0" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <p id="acc-edit-balance-hint" class="text-[10px] text-slate-400">
               ${account.type === "credit_card" ? "Monto adeudado actual en la tarjeta (se computará como deuda / pasivo)." : "Capital con el que inició la cuenta."}
             </p>
@@ -5362,7 +5450,7 @@
             <!-- Límite de Gasto -->
             <div class="space-y-1">
               <label class="font-semibold text-slate-700 dark:text-slate-300">Límite Mensual ($) *</label>
-              <input type="number" id="budget-input-limit" min="1" step="any" required placeholder="Ej. 250000" value="${existing ? existing.limitAmount : ''}" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <input type="number" id="budget-input-limit" min="0.00000001" step="any" required placeholder="Ej. 250000" value="${existing ? existing.limitAmount : ''}" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </div>
 
             <!-- Período / Mes -->
@@ -5505,7 +5593,7 @@
             <!-- Monto Objetivo -->
             <div class="space-y-1">
               <label class="font-semibold text-slate-700 dark:text-slate-300">Monto Objetivo ($) *</label>
-              <input type="number" id="goal-input-target" min="1" step="any" required placeholder="Ej. 1500000" value="${existing ? existing.targetAmount : ''}" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <input type="number" id="goal-input-target" min="0.00000001" step="any" required placeholder="Ej. 1500000" value="${existing ? existing.targetAmount : ''}" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
 
             <!-- Monto Ahorrado Inicial -->
@@ -5633,7 +5721,7 @@
 
           <div class="space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Monto a Aportar ($) *</label>
-            <input type="number" id="contribute-input-amount" min="1" step="any" required placeholder="Ej. 50000" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="number" id="contribute-input-amount" min="0.00000001" step="any" required placeholder="Ej. 50000" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
           </div>
         </div>
 

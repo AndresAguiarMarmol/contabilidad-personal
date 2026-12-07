@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Precisión de hasta 8 Decimales para Cuentas y Movimientos en BTC (Spec 065):**
+  - **Eliminación de Bloqueo `>= 1` en Formularios (`assets/js/app.js`):** Reemplazado `min="1"` y `min="0.01"` por `min="0.00000001"` (`step="any"`, 1 satoshi) en `#tx-input-amount`, `.split-input-amount`, `#tx-fx-to-amount`, `#budget-input-limit`, `#goal-input-target` y `#contribute-input-amount`. En `openTransactionModal()`, `updateAmountFieldForAccount()` adapta dinámicamente la etiqueta (`Monto Total (BTC · hasta 8 dec.) *`) y placeholder (`Ej. 0.00050000`) según la moneda de la cuenta seleccionada.
+  - **Utilidades Puras Cripto y Exactitud al Satoshi (`assets/js/financeCalculations.js`):** Incorporadas `esMonedaCrypto()`, `obtenerDecimalesMoneda()`, `normalizarMontoMoneda()` (redondeo `1e8` libre de deriva IEEE-754) y `formatearInputDecimal()` (evita notación científica `"1e-8"` en inputs y displays). `recalcularBalancesCuentas()`, `aplicarTransaccionEnCuentas()`, `aplicarMovimientoSplitEnCuentas()`, `validarMovimientoSplit()` (diferencia con precisión `1e-8`) y `calcularConversionMoneda()` (8 decimales cuando destino es cripto, exponiendo `targetAmount` y alias `toAmount`) operan con exactitud hasta 8 decimales.
+  - **Visualización Coherente por Moneda de Cuenta:** `formatMoney()`, `renderDashboard()`, `renderAccountDetailView()` (incluyendo `tx.toAmount` en transferencias recibidas), `updateSplitBalanceBar()`, confirmación de borrado y toasts muestran ahora los importes en la moneda real de la cuenta (`account.currency`) con hasta 8 decimales sin notación científica.
+  - Suite TDD Red-Green en `tests/btc-eight-decimals-precision.test.js` (5/5 pruebas aprobadas; 332/332 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Corrección de Persistencia de Licencia al Recargar y Reporte de Errores (Spec 064):**
   - **Causa Raíz Resuelta:** En `initLicensing()` (`assets/js/app.js`), la app leía únicamente `Storage.getLicenseToken()` y lo enviaba como `{ trialStartDate, token, deviceId }` a `LicenseManager.obtenerEstadoLicencia()`, el cual evalúa exclusivamente `licensePayload`. Como nunca leía `Storage.getLicensePayload()` ni re-validaba el token al iniciar, toda licencia activada se perdía inmediatamente al recargar o reabrir la PWA y regresaba a estado Trial/Expirado.
   - **Resolución y Auto-reparación Criptográfica (`LicenseManager.resolverEstadoLicenciaPersistida`):** Nuevo método asíncrono en `assets/js/license.js` que re-verifica el token persistido contra el `deviceId` actual al arrancar, auto-repara `Storage.saveLicensePayload(payload)` (incluso si solo existía `finance_license_token` de activaciones previas), y descarta payloads obsoletos si el token expiró o pertenece a otro dispositivo. `initLicensing()` además realiza una pre-evaluación sincrónica inmediata cuando existe payload local para evitar cualquier destello de "Trial" en la cabecera.
@@ -436,6 +442,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-07 — Spec 065: Precisión de hasta 8 Decimales para Cuentas y Movimientos en BTC (SDD):**
+  - Creada especificación formal `specs/065-btc-eight-decimals-precision/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/btc-eight-decimals-precision.test.js` (5 pruebas unitarias cubriendo helpers cripto, formateo sin notación científica de 1 satoshi `0.00000001`, validación y recálculo de saldos BTC a 8 decimales, splits con cuadratura al satoshi, conversión FX hacia BTC con 8 decimales y eliminación de `min="1"` en `app.js`, alcanzando 332/332 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Nuevas funciones `esMonedaCrypto`, `obtenerDecimalesMoneda`, `normalizarMontoMoneda`, `formatearInputDecimal`; precisión `1e8` en `recalcularBalancesCuentas`, `aplicarTransaccionEnCuentas`, `aplicarMovimientoSplitEnCuentas` y `validarMovimientoSplit`; 8 decimales + alias `toAmount` en `calcularConversionMoneda`.
+  - Actualizado `assets/js/app.js`: Reemplazo de `min="1"` / `min="0.01"` por `min="0.00000001"`, adaptación dinámica de etiqueta/placeholder para BTC en `openTransactionModal`, eliminación de notación científica en `formatMoney` e inputs de edición, y paso de `account.currency` en Detalle de Cuenta, Dashboard, barra Split y toasts.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v50`.
 
 - **2026-12-05 — Spec 064: Corrección de Persistencia de Licencia al Recargar y Reporte de Errores (SDD):**
   - Creada especificación formal `specs/064-fix-license-persistence-activation/spec.md` (formato EARS).
