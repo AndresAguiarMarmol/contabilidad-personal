@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Preservación de Categoría / Cuenta Contable al Editar Movimientos (Spec 068):**
+  - **Causa Raíz Resuelta:** En `openTransactionModal()` (`assets/js/app.js`), las `<option>` de `#tx-input-category` usan `value="${c.code || c.name}"` (código contable, ej. `"5.2.01"` o `"5.06.01.01"`), pero al cargar `txToEdit` se asignaba `selCategory.value = txToEdit.category` (el nombre legible), dejando el `<select>` en blanco (`selectedIndex = -1`) y obligando a volver a elegir la cuenta en cada edición.
+  - **Resolución Pura con Fallback (`Calculations.resolverValorSelectorCategoria`):** Nueva función pura en `assets/js/financeCalculations.js` que empareja primero por `tx.categoryCode`, luego por nombre/etiqueta (`tx.category`) normalizando mayúsculas, acentos y prefijo `↳` de subcuentas, y entrega un fallback seguro `{ fallbackValue, fallbackLabel }` si la categoría histórica/eliminada ya no existe en el catálogo activo.
+  - **Preselección y Edición Libre (`assets/js/app.js`):** Al abrir un movimiento en edición, `#tx-input-category` muestra seleccionada su cuenta contable actual (inyectando opción fallback temporal si es histórica) y permite conservarla o cambiarla libremente por cualquier cuenta del Plan Contable.
+  - Suite TDD Red-Green en `tests/edit-transaction-preserve-category.test.js` (4/4 pruebas aprobadas; 344/344 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Persistencia de Licencia Inmune a Actualizaciones de la App (Spec 067):**
   - **SHA-256 Universal Puro (`LicenseManager.computarHashSHA256JS`):** Implementación RFC 6234 pura en JavaScript como respaldo cuando `crypto.subtle` no está disponible (ej. apertura local `file://` o HTTP LAN), evitando que `resolverEstadoLicenciaPersistida()` descarte licencias válidas por fallback incompatibles al probar o modificar la app.
   - **Redundancia Local en Cookie Persistente (`assets/js/storage.js`):** `saveDeviceId()` y `saveLicenseToken()` espejan los valores en cookies persistentes (`contapro_device_id`, `contapro_license_token`, `SameSite=Lax`), auto-recuperándolos en `localStorage` si se limpian parcialmente durante una actualización PWA.
@@ -453,6 +459,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-08 — Spec 068: Preservar y Mostrar Categoría / Cuenta Contable al Editar Movimientos (SDD):**
+  - Creada especificación formal `specs/068-edit-transaction-preserve-category/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/edit-transaction-preserve-category.test.js` (4 pruebas unitarias cubriendo emparejamiento por `categoryCode`, subcuentas personalizadas, registros históricos sin `categoryCode`, fallback seguro para cuentas eliminadas y contrato de `openTransactionModal`, alcanzando 344/344 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Nueva función pura `resolverValorSelectorCategoria()`.
+  - Actualizado `assets/js/app.js`: Precarga correcta de `#tx-input-category` en `openTransactionModal()` usando `resolverValorSelectorCategoria()` con opción fallback si es histórica.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v53`.
 
 - **2026-12-08 — Spec 067: Persistencia de Licencia Inmune a Actualizaciones de la App (SDD):**
   - Creada especificación formal `specs/067-license-persistence-across-updates/spec.md` (formato EARS).

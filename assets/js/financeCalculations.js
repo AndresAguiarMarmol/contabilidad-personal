@@ -4043,6 +4043,66 @@
     };
   }
 
+  /**
+   * Resuelve el `value` exacto de una `<option>` en #tx-input-category para una transacción en edición (Spec 068).
+   * Busca primero por `categoryCode`, luego por nombre/etiqueta (insensible a mayúsculas, acentos y prefijo `↳`),
+   * y si la cuenta fue eliminada o es legacy entrega un fallback seguro para no dejar el selector en blanco.
+   * @param {Object} tx
+   * @param {Array} opcionesCategorias
+   * @returns {{ matched: boolean, value?: string, option?: Object, fallbackValue?: string, fallbackLabel?: string }}
+   */
+  function resolverValorSelectorCategoria(tx, opcionesCategorias = []) {
+    if (!tx || typeof tx !== "object") {
+      return { matched: false };
+    }
+
+    const opts = Array.isArray(opcionesCategorias) ? opcionesCategorias : [];
+    const norm = (str) => String(str || "")
+      .replace(/^[↳\-\s]+/, "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+    const rawCode = tx.categoryCode !== undefined && tx.categoryCode !== null ? String(tx.categoryCode).trim() : "";
+    const rawCat = tx.category !== undefined && tx.category !== null ? String(tx.category).trim() : "";
+    const codeNorm = rawCode.toLowerCase();
+    const catNorm = norm(rawCat);
+
+    // 1. Coincidencia exacta por código contable (categoryCode)
+    if (codeNorm) {
+      const byCode = opts.find(o => o && o.code && String(o.code).trim().toLowerCase() === codeNorm);
+      if (byCode) {
+        return { matched: true, value: byCode.code || byCode.name, option: byCode };
+      }
+    }
+
+    // 2. Coincidencia por nombre/etiqueta o código guardado en tx.category
+    if (catNorm) {
+      const byExactName = opts.find(o => {
+        if (!o) return false;
+        const oCode = o.code ? String(o.code).trim().toLowerCase() : "";
+        const oName = norm(o.name);
+        const oLabel = norm(o.label);
+        return (oCode && oCode === rawCat.toLowerCase()) || oName === catNorm || oLabel === catNorm;
+      });
+      if (byExactName) {
+        return { matched: true, value: byExactName.code || byExactName.name, option: byExactName };
+      }
+    }
+
+    // 3. Fallback si la categoría histórica o eliminada no está en el catálogo activo
+    if (rawCode || rawCat) {
+      return {
+        matched: false,
+        fallbackValue: rawCode || rawCat,
+        fallbackLabel: rawCat || rawCode
+      };
+    }
+
+    return { matched: false };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -4108,6 +4168,7 @@
     puedeEliminarCuentaPlan,
     obtenerCategoriasDesdePlan,
     resolverCategoriaPlan,
+    resolverValorSelectorCategoria,
     generarSiguienteCodigoSubcuenta,
     fusionarEstadoContable,
     sanearWorkspaceParaNube,

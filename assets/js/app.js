@@ -4061,8 +4061,25 @@
             : txToEdit.toAmount;
         }
       } else if (!isSplitActive) {
-        if (selCategory && txToEdit.category) {
-          selCategory.value = txToEdit.category;
+        if (selCategory && (txToEdit.categoryCode || txToEdit.category)) {
+          const activeCats = getCategoriesForType(selectedType === "income" ? "income" : "expense");
+          const catMatch = (Calculations && typeof Calculations.resolverValorSelectorCategoria === "function")
+            ? Calculations.resolverValorSelectorCategoria(txToEdit, activeCats)
+            : { matched: false, fallbackValue: txToEdit.categoryCode || txToEdit.category, fallbackLabel: txToEdit.category || txToEdit.categoryCode };
+
+          if (catMatch && catMatch.matched && catMatch.value) {
+            selCategory.value = catMatch.value;
+          } else if (catMatch && catMatch.fallbackValue) {
+            // Preservar visualmente una categoría histórica o eliminada sin dejar el selector en blanco (Spec 068)
+            const existingOpt = Array.from(selCategory.options || []).find(o => o.value === catMatch.fallbackValue);
+            if (!existingOpt) {
+              const fallbackOpt = document.createElement("option");
+              fallbackOpt.value = catMatch.fallbackValue;
+              fallbackOpt.textContent = catMatch.fallbackLabel || catMatch.fallbackValue;
+              selCategory.insertBefore(fallbackOpt, selCategory.firstChild);
+            }
+            selCategory.value = catMatch.fallbackValue;
+          }
         }
       }
 
