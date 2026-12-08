@@ -6785,6 +6785,9 @@
           if (res.mergedState.deletedGoals) state.deletedGoals = res.mergedState.deletedGoals;
           if (res.mergedState.deletedTransactions) state.deletedTransactions = res.mergedState.deletedTransactions;
           if (res.mergedState.deletedSuppliers) state.deletedSuppliers = res.mergedState.deletedSuppliers;
+          if (res.mergedState.licenseData) {
+            await restaurarLicenciaDesdeNube(res.mergedState.licenseData);
+          }
         } else {
           loadStateFromStorage();
         }
@@ -7142,6 +7145,9 @@
         const res = await DbAdapter.forcePullFromRemote();
         if (res && res.synced) {
           loadStateFromStorage();
+          if (res.mergedState && res.mergedState.licenseData) {
+            await restaurarLicenciaDesdeNube(res.mergedState.licenseData);
+          }
           renderActiveView();
           showToast(res.message, "success");
         } else {
@@ -7714,6 +7720,55 @@
     return startDate;
   }
 
+  function getAuthenticatedEmailOrNull() {
+    if (Storage && Storage.getAuthSession) {
+      const session = Storage.getAuthSession();
+      if (session && session.email && typeof session.email === "string" && session.email.trim()) {
+        return session.email.trim().toLowerCase();
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Restaura y valida criptográficamente una licencia respaldada en el workspace del usuario (Spec 067).
+   * Evita que actualizar o reinstalar la PWA vuelva a solicitar la activación de una licencia ya válida.
+   */
+  async function restaurarLicenciaDesdeNube(remoteLicenseData) {
+    if (typeof LicenseManager === "undefined" || !remoteLicenseData || !remoteLicenseData.token) return false;
+    const deviceId = getOrInitDeviceId();
+    const authenticatedEmail = getAuthenticatedEmailOrNull();
+    const res = await LicenseManager.validarTokenLicencia(
+      remoteLicenseData.token,
+      deviceId,
+      LicenseManager.LICENSE_SALT,
+      authenticatedEmail
+    );
+    if (!res || !res.valido || !res.payload) return false;
+
+    const currentToken = Storage && Storage.getLicenseToken ? Storage.getLicenseToken() : null;
+    const alreadySameAndLicensed = Boolean(licenseStatus && licenseStatus.licenciado && currentToken === remoteLicenseData.token);
+    if (alreadySameAndLicensed) return true;
+
+    if (res.matchedByEmail && res.payload.deviceId && Storage && Storage.saveDeviceId) {
+      Storage.saveDeviceId(res.payload.deviceId);
+    }
+    if (Storage && Storage.saveLicenseToken) Storage.saveLicenseToken(remoteLicenseData.token);
+    if (Storage && Storage.saveLicensePayload) Storage.saveLicensePayload(res.payload);
+
+    licenseStatus = LicenseManager.obtenerEstadoLicencia({
+      deviceId: res.payload.deviceId || deviceId,
+      trialStartDate: getOrInitTrialStartDate(),
+      licenseToken: remoteLicenseData.token,
+      licensePayload: res.payload
+    });
+    licenseStatus.payload = res.payload;
+    renderLicenseBadge();
+    renderLicenseSettings();
+    evaluarBloqueoTrial();
+    return true;
+  }
+
   async function initLicensing() {
     if (typeof LicenseManager === "undefined") return;
 
@@ -7721,6 +7776,7 @@
     const trialStartDate = getOrInitTrialStartDate();
     const licenseToken = Storage && Storage.getLicenseToken ? Storage.getLicenseToken() : null;
     const storedPayload = Storage && Storage.getLicensePayload ? Storage.getLicensePayload() : null;
+    const authenticatedEmail = getAuthenticatedEmailOrNull();
 
     // Pre-evaluación sincrónica inmediata para evitar destello de "Trial" si la licencia ya está guardada
     if (storedPayload) {
@@ -7734,14 +7790,18 @@
       renderLicenseSettings();
     }
 
-    // Re-validación criptográfica y auto-reparación del payload desde el token persistido (Spec 064)
+    // Re-validación criptográfica y auto-reparación del payload desde el token persistido (Spec 064 & Spec 067)
     if (typeof LicenseManager.resolverEstadoLicenciaPersistida === "function") {
       const resolved = await LicenseManager.resolverEstadoLicenciaPersistida({
         deviceId,
         trialStartDate,
         licenseToken,
-        licensePayload: storedPayload
+        licensePayload: storedPayload,
+        authenticatedEmail
       });
+      if (resolved.deviceIdAdoptado && Storage && Storage.saveDeviceId) {
+        Storage.saveDeviceId(resolved.deviceIdAdoptado);
+      }
       if (resolved.payloadActualizado && resolved.payload && Storage && Storage.saveLicensePayload) {
         Storage.saveLicensePayload(resolved.payload);
       } else if (licenseToken && resolved.tokenInvalidoError && Storage && Storage.saveLicensePayload) {
@@ -7889,16 +7949,20 @@
         }
 
         const deviceId = getOrInitDeviceId();
-        const res = await LicenseManager.validarTokenLicencia(token, deviceId);
+        const authenticatedEmail = getAuthenticatedEmailOrNull();
+        const res = await LicenseManager.validarTokenLicencia(token, deviceId, LicenseManager.LICENSE_SALT, authenticatedEmail);
         if (!res.valido) {
           showToast(res.error || res.razon || "Token de activación inválido", "error");
           return;
         }
 
+        if (res.matchedByEmail && res.payload && res.payload.deviceId && Storage && Storage.saveDeviceId) {
+          Storage.saveDeviceId(res.payload.deviceId);
+        }
         if (Storage && Storage.saveLicenseToken) Storage.saveLicenseToken(token);
         if (Storage && Storage.saveLicensePayload) Storage.saveLicensePayload(res.payload);
         licenseStatus = LicenseManager.obtenerEstadoLicencia({
-          deviceId,
+          deviceId: (res.payload && res.payload.deviceId) || deviceId,
           trialStartDate: getOrInitTrialStartDate(),
           licenseToken: token,
           licensePayload: res.payload
@@ -7910,6 +7974,7 @@
         renderLicenseSettings();
         evaluarBloqueoTrial();
         showToast(`¡${licenseStatus.label || "Licencia activada con éxito"}!`, "success");
+        triggerAutoSync({ notify: false });
       });
     }
 
@@ -7930,7 +7995,8 @@
         }
 
         const deviceId = getOrInitDeviceId();
-        const res = await LicenseManager.validarTokenLicencia(token, deviceId);
+        const authenticatedEmail = getAuthenticatedEmailOrNull();
+        const res = await LicenseManager.validarTokenLicencia(token, deviceId, LicenseManager.LICENSE_SALT, authenticatedEmail);
         if (!res.valido) {
           const errorDetalle = res.error || res.razon || "Token inválido o no corresponde a este dispositivo";
           if (errorMsg) {
@@ -7942,10 +8008,13 @@
         }
 
         if (errorMsg) errorMsg.classList.add("hidden");
+        if (res.matchedByEmail && res.payload && res.payload.deviceId && Storage && Storage.saveDeviceId) {
+          Storage.saveDeviceId(res.payload.deviceId);
+        }
         if (Storage && Storage.saveLicenseToken) Storage.saveLicenseToken(token);
         if (Storage && Storage.saveLicensePayload) Storage.saveLicensePayload(res.payload);
         licenseStatus = LicenseManager.obtenerEstadoLicencia({
-          deviceId,
+          deviceId: (res.payload && res.payload.deviceId) || deviceId,
           trialStartDate: getOrInitTrialStartDate(),
           licenseToken: token,
           licensePayload: res.payload
@@ -7957,6 +8026,7 @@
         renderLicenseSettings();
         evaluarBloqueoTrial();
         showToast(`¡ContaPro activado (${licenseStatus.label || "Licencia Activa"})!`, "success");
+        triggerAutoSync({ notify: false });
       });
     }
   }

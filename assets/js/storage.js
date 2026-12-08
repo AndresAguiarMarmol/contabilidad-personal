@@ -40,6 +40,33 @@
     LICENSE_PAYLOAD: "finance_license_payload"
   };
 
+  const readCookieMirror = (name) => {
+    try {
+      if (typeof document === "undefined" || typeof document.cookie !== "string") return null;
+      const prefix = `${name}=`;
+      const parts = document.cookie.split(";");
+      for (let i = 0; i < parts.length; i++) {
+        const item = parts[i].trim();
+        if (item.startsWith(prefix)) {
+          const val = decodeURIComponent(item.slice(prefix.length));
+          return val ? val.trim() : null;
+        }
+      }
+    } catch (e) {}
+    return null;
+  };
+
+  const writeCookieMirror = (name, value) => {
+    try {
+      if (typeof document === "undefined" || typeof document.cookie !== "string") return;
+      if (value) {
+        document.cookie = `${name}=${encodeURIComponent(String(value).trim())}; path=/; max-age=315360000; SameSite=Lax`;
+      } else {
+        document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`;
+      }
+    } catch (e) {}
+  };
+
   const getLocalStorage = () => {
     try {
       if (typeof window !== "undefined" && window.localStorage) {
@@ -543,12 +570,21 @@
       try {
         let id = ls ? ls.getItem(STORAGE_KEYS.DEVICE_ID) : null;
         if (!id) {
+          // Respaldo redundante en cookie persistente ante limpiezas parciales al actualizar PWA (Spec 067)
+          const fromCookie = readCookieMirror("contapro_device_id");
+          if (fromCookie) {
+            id = fromCookie;
+            this.saveDeviceId(id);
+            return id;
+          }
           if (typeof LicenseManager !== "undefined" && LicenseManager.generarDeviceId) {
             id = LicenseManager.generarDeviceId();
           } else {
             id = `dev_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 10)}`;
           }
           this.saveDeviceId(id);
+        } else {
+          writeCookieMirror("contapro_device_id", id);
         }
         return id;
       } catch (e) {
@@ -558,10 +594,14 @@
 
     saveDeviceId(id) {
       const ls = getLocalStorage();
-      if (ls && id) {
-        try {
-          ls.setItem(STORAGE_KEYS.DEVICE_ID, String(id).trim());
-        } catch (e) {}
+      if (id) {
+        const cleanId = String(id).trim();
+        if (ls) {
+          try {
+            ls.setItem(STORAGE_KEYS.DEVICE_ID, cleanId);
+          } catch (e) {}
+        }
+        writeCookieMirror("contapro_device_id", cleanId);
       }
     },
 
@@ -593,7 +633,18 @@
     getLicenseToken() {
       const ls = getLocalStorage();
       try {
-        return ls ? ls.getItem(STORAGE_KEYS.LICENSE_TOKEN) : null;
+        let token = ls ? ls.getItem(STORAGE_KEYS.LICENSE_TOKEN) : null;
+        if (!token) {
+          // Respaldo redundante en cookie persistente ante actualizaciones de PWA (Spec 067)
+          const fromCookie = readCookieMirror("contapro_license_token");
+          if (fromCookie) {
+            token = fromCookie;
+            if (ls) {
+              try { ls.setItem(STORAGE_KEYS.LICENSE_TOKEN, token); } catch (e) {}
+            }
+          }
+        }
+        return token;
       } catch (e) {
         return null;
       }
@@ -601,15 +652,30 @@
 
     saveLicenseToken(token) {
       const ls = getLocalStorage();
+      const cleanToken = token ? String(token).trim() : null;
       if (ls) {
         try {
-          if (token) {
-            ls.setItem(STORAGE_KEYS.LICENSE_TOKEN, String(token).trim());
+          if (cleanToken) {
+            ls.setItem(STORAGE_KEYS.LICENSE_TOKEN, cleanToken);
           } else {
             ls.removeItem(STORAGE_KEYS.LICENSE_TOKEN);
           }
         } catch (e) {}
       }
+      writeCookieMirror("contapro_license_token", cleanToken);
+    },
+
+    getLicenseData() {
+      const token = this.getLicenseToken();
+      const payload = this.getLicensePayload();
+      if (!token) return null;
+      return {
+        token,
+        payload: payload || null,
+        deviceId: (payload && payload.deviceId) ? payload.deviceId : this.getDeviceId(),
+        email: (payload && payload.email) ? payload.email : null,
+        updatedAt: new Date().toISOString()
+      };
     },
 
     getLicensePayload() {

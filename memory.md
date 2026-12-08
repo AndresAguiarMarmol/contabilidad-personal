@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Persistencia de Licencia Inmune a Actualizaciones de la App (Spec 067):**
+  - **SHA-256 Universal Puro (`LicenseManager.computarHashSHA256JS`):** Implementación RFC 6234 pura en JavaScript como respaldo cuando `crypto.subtle` no está disponible (ej. apertura local `file://` o HTTP LAN), evitando que `resolverEstadoLicenciaPersistida()` descarte licencias válidas por fallback incompatibles al probar o modificar la app.
+  - **Redundancia Local en Cookie Persistente (`assets/js/storage.js`):** `saveDeviceId()` y `saveLicenseToken()` espejan los valores en cookies persistentes (`contapro_device_id`, `contapro_license_token`, `SameSite=Lax`), auto-recuperándolos en `localStorage` si se limpian parcialmente durante una actualización PWA.
+  - **Respaldo y Restauración Automática de Licencia en Cloud Firestore (`dbAdapter.js`, `financeCalculations.js` y `app.js`):** `fusionarEstadoContable()` fusiona `licenseData` (`{ token, payload, deviceId, email, updatedAt }`) sin sobrescribir nunca una licencia vigente con `null` y priorizando licencias vitalicias o de mayor vigencia. Al activar una licencia se sincroniza automáticamente a `workspaces/{uid}`, y tras cualquier actualización/reinstalación `restaurarLicenciaDesdeNube()` verifica criptográficamente el token recibido (por `deviceId` o por coincidencia con el correo autenticado `authenticatedEmail`), adopta el `deviceId` firmado y desbloquea la app al instante.
+  - Suite TDD Red-Green en `tests/license-persistence-across-updates.test.js` (4/4 pruebas aprobadas; 340/340 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Memorización de Cuenta Activa al Crear Movimiento desde Detalles de Cuenta (Spec 066):**
   - **Resolución Pura del Contexto (`Calculations.resolverCuentaContextoMovimiento`):** Función pura en `assets/js/financeCalculations.js` que determina la cuenta inicial, el indicador `isLockedContext` y el medio de pago sugerido (`credit` para `credit_card`, `cash` para `cash`, `debit` para `bank`, `transfer` para `wallet`/`savings`). Prioridad: `txToEdit` (edición libre) > `preselectedAccountId` (explícito) > vista activa `account-detail` (`state.selectedAccountId`) > primera cuenta.
   - **UX Sin Selector Redundante en Detalles de Cuenta (`assets/js/app.js`):** Al abrir `openTransactionModal(initialType, txToEdit, preselectedAccountId)` desde Detalles de Cuenta (botón *"Nuevo Movimiento en esta Cuenta"*, estado vacío, menú contextual o botón rápido superior mientras `state.currentView === "account-detail"`), se eliminan los hacks `setTimeout(..., 50)`, se preselecciona la cuenta de inmediato con `<option ... selected>`, se adapta el título (`Registrar Movimiento · <Cuenta>`), se oculta el desplegable redundante mostrando la tarjeta fija `#tx-locked-account-badge` con botón discreto *"Cambiar"* (`#btn-unlock-source-account`), se sugiere automáticamente el medio de pago acorde al tipo de cuenta y se actualiza al instante la moneda/precisión del campo Monto.
@@ -447,6 +453,15 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-08 — Spec 067: Persistencia de Licencia Inmune a Actualizaciones de la App (SDD):**
+  - Creada especificación formal `specs/067-license-persistence-across-updates/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/license-persistence-across-updates.test.js` (4 pruebas unitarias cubriendo `computarHashSHA256JS` RFC 6234 idéntico a `node:crypto`, restauración por correo autenticado tras regenerar `deviceId`, fusión/restauración de `licenseData` en `fusionarEstadoContable` y contratos de respaldo en `storage.js`, `dbAdapter.js` y `app.js`, alcanzando 340/340 pruebas totales en verde).
+  - Actualizado `assets/js/license.js`: Nuevo `computarHashSHA256JS` como fallback real de SHA-256 fuera de HTTPS, y soporte opcional de `authenticatedEmail` en `validarTokenLicencia` y `resolverEstadoLicenciaPersistida` con adopción de `deviceIdAdoptado`.
+  - Actualizado `assets/js/storage.js`: Respaldo redundante en cookies persistentes (`contapro_device_id`, `contapro_license_token`) y nuevo helper `getLicenseData()`.
+  - Actualizado `assets/js/financeCalculations.js` y `assets/js/dbAdapter.js`: Fusión determinista y sincronización de `licenseData` en Cloud Firestore (`workspaces/{uid}`).
+  - Actualizado `assets/js/app.js`: Nueva función `restaurarLicenciaDesdeNube()`, sincronización automática al activar licencia y paso de `authenticatedEmail` en `initLicensing()` y formularios de activación.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v52`.
 
 - **2026-12-07 — Spec 066: Memorizar y Fijar Cuenta Activa al Crear Movimiento desde Detalles de Cuenta (SDD):**
   - Creada especificación formal `specs/066-account-detail-remember-source-account/spec.md` (formato EARS).

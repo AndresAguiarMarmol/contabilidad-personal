@@ -651,6 +651,9 @@
         deletedGoals: Array.isArray(sanitized.deletedGoals) ? sanitized.deletedGoals : [],
         deletedSuppliers: Array.isArray(sanitized.deletedSuppliers) ? sanitized.deletedSuppliers : []
       };
+      if (sanitized.licenseData && typeof sanitized.licenseData === "object" && sanitized.licenseData.token) {
+        payload.licenseData = sanitized.licenseData;
+      }
 
       const fields = this.toFirestoreFields(payload);
       const endpoint = `https://firestore.googleapis.com/v1/projects/${dbConfig.projectId}/databases/(default)/documents/${docPath}?key=${dbConfig.apiKey}`;
@@ -714,7 +717,8 @@
         deletedPlanAccounts: Storage.getDeletedPlanAccounts ? Storage.getDeletedPlanAccounts() : [],
         deletedBudgets: Storage.getDeletedBudgets ? Storage.getDeletedBudgets() : [],
         deletedGoals: Storage.getDeletedGoals ? Storage.getDeletedGoals() : [],
-        deletedSuppliers: Storage.getDeletedSuppliers ? Storage.getDeletedSuppliers() : []
+        deletedSuppliers: Storage.getDeletedSuppliers ? Storage.getDeletedSuppliers() : [],
+        licenseData: Storage.getLicenseData ? Storage.getLicenseData() : null
       };
 
       const remoteState = await this.fetchRemoteWorkspace(config);
@@ -837,7 +841,8 @@
         planAccounts: Array.isArray(remoteState.planAccounts) ? remoteState.planAccounts : [],
         currencies: Array.isArray(remoteState.currencies) ? remoteState.currencies : [],
         suppliers: Array.isArray(remoteState.suppliers) ? remoteState.suppliers : [],
-        deletedSuppliers: Array.isArray(remoteState.deletedSuppliers) ? remoteState.deletedSuppliers : []
+        deletedSuppliers: Array.isArray(remoteState.deletedSuppliers) ? remoteState.deletedSuppliers : [],
+        licenseData: (remoteState.licenseData && remoteState.licenseData.token) ? remoteState.licenseData : null
       };
 
       if (Storage) {

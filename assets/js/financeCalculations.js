@@ -3071,6 +3071,45 @@
 
     const mergedSuppliers = deduplicarProveedores(Array.from(supById.values()));
 
+    // Fusión determinista de licencia personal (Spec 067): nunca pisa una licencia vigente con null;
+    // prioriza licencia perpetua (-1) y luego mayor fecha de expiración.
+    const normalizeLic = (lic) => (lic && typeof lic === "object" && typeof lic.token === "string" && lic.token.trim() ? lic : null);
+    const localLic = normalizeLic(local.licenseData);
+    const remoteLic = normalizeLic(remote.licenseData);
+    let mergedLicenseData = null;
+    let hasLicenseUpdatedFromRemote = false;
+
+    if (localLic && !remoteLic) {
+      mergedLicenseData = localLic;
+    } else if (!localLic && remoteLic) {
+      mergedLicenseData = remoteLic;
+      hasLicenseUpdatedFromRemote = true;
+    } else if (localLic && remoteLic) {
+      const getExpScore = (lic) => {
+        const p = lic.payload || {};
+        const expNum = p.exp !== undefined && p.exp !== null ? Number(p.exp) : 0;
+        if (p.isPerpetual || expNum === -1) return Number.MAX_SAFE_INTEGER;
+        return Number.isFinite(expNum) ? expNum : 0;
+      };
+      const localScore = getExpScore(localLic);
+      const remoteScore = getExpScore(remoteLic);
+      if (remoteScore > localScore) {
+        mergedLicenseData = remoteLic;
+        hasLicenseUpdatedFromRemote = remoteLic.token !== localLic.token;
+      } else if (localScore > remoteScore) {
+        mergedLicenseData = localLic;
+      } else {
+        const localTs = localLic.updatedAt ? new Date(localLic.updatedAt).getTime() : 0;
+        const remoteTs = remoteLic.updatedAt ? new Date(remoteLic.updatedAt).getTime() : 0;
+        if (remoteTs > localTs && remoteLic.token !== localLic.token) {
+          mergedLicenseData = remoteLic;
+          hasLicenseUpdatedFromRemote = true;
+        } else {
+          mergedLicenseData = localLic;
+        }
+      }
+    }
+
     const hasNewAccounts = mergedAccounts.length > localAccs.length;
     const hasNewBudgets = mergedBudgets.length > localBudgets.length;
     const hasNewGoals = mergedGoals.length > localGoals.length;
@@ -3089,25 +3128,31 @@
       hasPlanAccountsUpdated ||
       hasCurrenciesUpdated ||
       hasNewSuppliers ||
-      hasSuppliersUpdated
+      hasSuppliersUpdated ||
+      hasLicenseUpdatedFromRemote
     );
 
+    const mergedStateObj = {
+      accounts: mergedAccounts,
+      transactions: mergedTransactions,
+      budgets: mergedBudgets,
+      goals: mergedGoals,
+      planAccounts: mergedPlanAccounts,
+      currencies: mergedCurrencies,
+      suppliers: mergedSuppliers,
+      deletedAccounts: Array.from(deletedAccountsSet),
+      deletedTransactions: Array.from(deletedTxsSet),
+      deletedPlanAccounts: Array.from(deletedPlanSet),
+      deletedBudgets: Array.from(deletedBudgetsSet),
+      deletedGoals: Array.from(deletedGoalsSet),
+      deletedSuppliers: Array.from(deletedSuppliersSet)
+    };
+    if (mergedLicenseData) {
+      mergedStateObj.licenseData = mergedLicenseData;
+    }
+
     return {
-      mergedState: {
-        accounts: mergedAccounts,
-        transactions: mergedTransactions,
-        budgets: mergedBudgets,
-        goals: mergedGoals,
-        planAccounts: mergedPlanAccounts,
-        currencies: mergedCurrencies,
-        suppliers: mergedSuppliers,
-        deletedAccounts: Array.from(deletedAccountsSet),
-        deletedTransactions: Array.from(deletedTxsSet),
-        deletedPlanAccounts: Array.from(deletedPlanSet),
-        deletedBudgets: Array.from(deletedBudgetsSet),
-        deletedGoals: Array.from(deletedGoalsSet),
-        deletedSuppliers: Array.from(deletedSuppliersSet)
-      },
+      mergedState: mergedStateObj,
       hasChangesFromRemote,
       newTransactionsFromRemote: newTxsFromRemote,
       hasPlanAccountsUpdated
