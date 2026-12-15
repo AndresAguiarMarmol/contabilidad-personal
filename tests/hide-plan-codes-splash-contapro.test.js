@@ -9,7 +9,7 @@ const appJsPath = path.join(__dirname, "..", "assets", "js", "app.js");
 const htmlContent = fs.readFileSync(htmlPath, "utf-8");
 const appJsContent = fs.readFileSync(appJsPath, "utf-8");
 
-test("Spec 055 - RF-6 & RF-7: index.html contiene #app-splash-screen con 'ContaPro' en Amarillo, Azul y Rojo", () => {
+test("Spec 055 & Spec 069 - RF-6 & RF-7: index.html contiene #app-splash-screen con 'ContaPro' en degradado de verdes dólar", () => {
   // 1. Debe existir el splash screen
   assert.match(
     htmlContent,
@@ -24,18 +24,14 @@ test("Spec 055 - RF-6 & RF-7: index.html contiene #app-splash-screen con 'ContaP
     "El splash debe mostrar la palabra ContaPro"
   );
 
-  // 3. Debe incluir los 3 colores (Amarillo, Azul, Rojo) mediante clases y/o estilos
+  // 3. Degradado de verdes iniciado en Verde Dólar Americano (#85BB65) (actualizado en Spec 069)
   assert.ok(
-    htmlContent.includes("#FACC15") || htmlContent.includes("text-yellow") || htmlContent.includes("bg-yellow"),
-    "El splash debe incluir el color Amarillo (#FACC15 o yellow)"
+    htmlContent.includes("#85BB65"),
+    "El splash debe iniciar el degradado en Verde Dólar Americano (#85BB65)"
   );
   assert.ok(
-    htmlContent.includes("#2563EB") || htmlContent.includes("text-blue") || htmlContent.includes("bg-blue"),
-    "El splash debe incluir el color Azul (#2563EB o blue)"
-  );
-  assert.ok(
-    htmlContent.includes("#DC2626") || htmlContent.includes("#EF4444") || htmlContent.includes("text-red") || htmlContent.includes("bg-red"),
-    "El splash debe incluir el color Rojo (#DC2626 o red)"
+    htmlContent.includes("linear-gradient("),
+    "El splash debe utilizar degradado linear-gradient en verdes"
   );
 });
 

@@ -66,6 +66,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Pantalla de Presentación "ContaPro" en Degradado de Verdes Dólar Americano (Spec 069):**
+  - **Identidad Financiera Universal (`index.html`):** Sustituido el esquema tricolor anterior (Spec 055) en `#app-splash-screen` por un degradado continuo de verdes que se inicia en **Verde Dólar Americano (`#85BB65`)** y transita hacia tonos esmeralda (`#4ADE80` → `#10B981` → `#059669`), aplicado sobre el título `#splash-brand-title` (`ContaPro`) con `background-clip: text` y `-webkit-background-clip: text` (compatible con Safari iOS y Chromium) y brillo verde sutil (`drop-shadow`).
+  - **Barra Decorativa Coherente:** `#splash-brand-bar` debajo del título adopta el mismo degradado continuo de verdes.
+  - Suite TDD Red-Green en `tests/splash-contapro-dollar-green-gradient.test.js` (3/3 aprobadas; `tests/hide-plan-codes-splash-contapro.test.js` actualizado; 347/347 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Preservación de Categoría / Cuenta Contable al Editar Movimientos (Spec 068):**
   - **Causa Raíz Resuelta:** En `openTransactionModal()` (`assets/js/app.js`), las `<option>` de `#tx-input-category` usan `value="${c.code || c.name}"` (código contable, ej. `"5.2.01"` o `"5.06.01.01"`), pero al cargar `txToEdit` se asignaba `selCategory.value = txToEdit.category` (el nombre legible), dejando el `<select>` en blanco (`selectedIndex = -1`) y obligando a volver a elegir la cuenta en cada edición.
   - **Resolución Pura con Fallback (`Calculations.resolverValorSelectorCategoria`):** Nueva función pura en `assets/js/financeCalculations.js` que empareja primero por `tx.categoryCode`, luego por nombre/etiqueta (`tx.category`) normalizando mayúsculas, acentos y prefijo `↳` de subcuentas, y entrega un fallback seguro `{ fallbackValue, fallbackLabel }` si la categoría histórica/eliminada ya no existe en el catálogo activo.
@@ -459,6 +464,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-14 — Spec 069: Pantalla de Presentación "ContaPro" con Degradado de Verdes Dólar Americano (SDD):**
+  - Creada especificación formal `specs/069-splash-contapro-dollar-green-gradient/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/splash-contapro-dollar-green-gradient.test.js` (3 pruebas unitarias verificando degradado `linear-gradient` iniciado en `#85BB65`, soporte `-webkit-background-clip: text`, eliminación de tricolor previo y barra `#splash-brand-bar`, alcanzando 347/347 pruebas totales en verde).
+  - Actualizado `index.html`: Título `#splash-brand-title` (`ContaPro`) y barra `#splash-brand-bar` con degradado `linear-gradient(90deg, #85BB65 0%, #4ADE80 38%, #10B981 72%, #059669 100%)`.
+  - Actualizado `tests/hide-plan-codes-splash-contapro.test.js`: Alineada la aserción de color del splash con Spec 069.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v54`.
 
 - **2026-12-08 — Spec 068: Preservar y Mostrar Categoría / Cuenta Contable al Editar Movimientos (SDD):**
   - Creada especificación formal `specs/068-edit-transaction-preserve-category/spec.md` (formato EARS).
