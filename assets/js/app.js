@@ -354,7 +354,12 @@
 
   function cerrarMenuContextualCuentaContable() {
     const menu = document.getElementById("category-plan-context-menu");
-    if (menu) menu.classList.add("hidden");
+    if (menu) {
+      if (menu.open && typeof menu.close === "function") {
+        menu.close();
+      }
+      menu.classList.add("hidden");
+    }
     activeCategoryCrudContext = null;
   }
 
@@ -433,10 +438,14 @@
     }
 
     menu.classList.remove("hidden");
+    if (!menu.open && typeof menu.showModal === "function") {
+      menu.showModal();
+    }
     safeRenderIcons();
 
-    const menuWidth = menu.offsetWidth || 240;
-    const menuHeight = menu.offsetHeight || 225;
+    const menuRect = menu.getBoundingClientRect ? menu.getBoundingClientRect() : null;
+    const menuWidth = (menuRect && menuRect.width) || menu.offsetWidth || 245;
+    const menuHeight = (menuRect && menuRect.height) || menu.offsetHeight || 235;
     const windowWidth = window.innerWidth;
     const windowHeight = window.innerHeight;
 
@@ -448,8 +457,8 @@
     if (posY + menuHeight > windowHeight - 10) {
       posY = Math.max(10, windowHeight - menuHeight - 10);
     }
-    menu.style.left = `${Math.max(10, posX)}px`;
-    menu.style.top = `${Math.max(10, posY)}px`;
+    menu.style.left = `${Math.max(10, Math.round(posX))}px`;
+    menu.style.top = `${Math.max(10, Math.round(posY))}px`;
   }
 
   function eliminarCuentaContableConConfirmacion(target, onDeleted = null) {
@@ -4189,6 +4198,21 @@
         targetSelect?.addEventListener("change", (e) => {
           splitLines[idx].target = e.target.value;
         });
+
+        targetSelect?.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const rawVal = targetSelect.value || "";
+          const cleanCode = rawVal.startsWith("plan:") ? rawVal.slice(5) : (rawVal.startsWith("cat:") ? rawVal.slice(4) : "");
+          abrirMenuContextualCuentaContable(e.clientX, e.clientY, {
+            movementType: selectedType === "income" ? "income" : "expense",
+            selectedValue: cleanCode,
+            onRefreshCategory: (newCode) => {
+              if (newCode) splitLines[idx].target = `plan:${newCode}`;
+              renderSplitLines();
+            }
+          });
+        });
       });
 
       container.querySelectorAll(".btn-del-split").forEach(btn => {
@@ -4357,7 +4381,7 @@
     document.getElementById("btn-category-crud-menu")?.addEventListener("click", (e) => {
       e.stopPropagation();
       const rect = e.currentTarget.getBoundingClientRect();
-      triggerCategoryCrudMenu(rect.right - 220, rect.bottom + 6);
+      triggerCategoryCrudMenu(rect.left, rect.bottom + 6);
     });
 
     // Soporte long-press táctil en móvil sobre Categoría/Cuenta Contable
@@ -7714,13 +7738,15 @@
       });
     });
 
-    // Cerrar menú contextual de categoría si se presiona Escape sin cerrar #app-modal (Spec 070)
-    document.getElementById("app-modal")?.addEventListener("cancel", (e) => {
-      const catMenu = document.getElementById("category-plan-context-menu");
-      if (catMenu && !catMenu.classList.contains("hidden")) {
-        e.preventDefault();
+    // Cierre del diálogo menú contextual de categoría al hacer clic en su backdrop o presionar Escape (Spec 070)
+    const catMenuDialog = document.getElementById("category-plan-context-menu");
+    catMenuDialog?.addEventListener("click", (e) => {
+      if (e.target === catMenuDialog) {
         cerrarMenuContextualCuentaContable();
       }
+    });
+    catMenuDialog?.addEventListener("cancel", () => {
+      cerrarMenuContextualCuentaContable();
     });
 
     document.getElementById("app-modal")?.addEventListener("close", () => {

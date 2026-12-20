@@ -17,8 +17,8 @@ Permitir que, al estar en el modal **Registrar Movimiento** (o Editar Movimiento
 
 - **RF-070-1 (Resolución Pura de Elegibilidad CRUD):**  
   *El sistema deberá* proveer `Calculations.resolverAccionesCrudCuentaContable(selectedCodeOrName, fullCatalog, movementType)` en `assets/js/financeCalculations.js` para identificar la cuenta seleccionada, determinar la clase contable por defecto (`4` para ingreso, `5` para gasto), calcular el `suggestedParentCode` para crear subcuentas, y evaluar `canEdit` y `canDelete` (con `deleteReason` basado en `puedeEliminarCuentaPlan`).
-- **RF-070-2 (Menú Contextual en Top-Layer dentro de `#app-modal`):**  
-  *Cuando* el usuario haga clic derecho (`contextmenu`) sobre `#tx-input-category` o `#col-category` (o pulse `#btn-category-crud-menu` en móvil/desktop), *el sistema deberá* prevenir el menú nativo del navegador y desplegar `#category-plan-context-menu` (montado dentro de `<dialog id="app-modal">` para garantizar visibilidad en el top-layer sobre el diálogo abierto) con las acciones:
+- **RF-070-2 (Menú Contextual en Top-Layer Independiente `<dialog id="category-plan-context-menu">`):**  
+  *Cuando* el usuario haga clic derecho (`contextmenu`) sobre `#tx-input-category`, `#col-category` o una partida Split (`.split-select-target`), o pulse `#btn-category-crud-menu` / long-press en móvil, *el sistema deberá* prevenir el menú nativo del navegador y desplegar `<dialog id="category-plan-context-menu">` mediante `.showModal()` (en top-layer nativo independiente por encima de `#app-modal`, con `inset: auto !important; margin: 0 !important; animation: none !important; transform: none !important;` y `::backdrop` transparente para evitar cualquier recorte o desplazamiento por el `transform`/`overflow` de `#app-modal`) con las acciones:
   - **Nueva Cuenta Contable** (`#ctx-plan-create`)
   - **Nueva Subcuenta** (`#ctx-plan-create-sub`)
   - **Editar Cuenta Seleccionada** (`#ctx-plan-edit`)

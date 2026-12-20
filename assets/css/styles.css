@@ -90,6 +90,25 @@ dialog[open]#modal-pdf-viewer {
   flex-direction: column;
 }
 
+/* Menú contextual CRUD de Cuentas Contables en top-layer nativo sin recorte (Spec 070) */
+dialog#category-plan-context-menu {
+  margin: 0 !important;
+  padding: 0 !important;
+  position: fixed !important;
+  inset: auto !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+dialog#category-plan-context-menu::backdrop {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 @keyframes modal-enter {
   from {
     opacity: 0;
@@ -97,7 +116,7 @@ dialog[open]#modal-pdf-viewer {
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: none;
   }
 }
 

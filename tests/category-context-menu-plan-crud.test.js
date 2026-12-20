@@ -5,7 +5,8 @@ const path = require("node:path");
 const Calculations = require("../assets/js/financeCalculations.js");
 
 const htmlContent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf-8");
-const appJsSource = fs.readFileSync(path.join(__dirname, "..", "assets", "js", "app.js"), "utf-8");
+const cssContent = fs.readFileSync(path.join(__dirname, "..", "assets", "css", "styles.css"), "utf-8");
+const appJsSource = fs.readFileSync(path.join(__dirname, "..", "assets", "js", "app.js"), "utf8");
 
 const mockCatalog = [
   { id: "sys-5.2.01", code: "5.2.01", name: "Alimentación & Supermercado", classNumber: 5, isSystem: true, balance: 0, periodMovement: 0 },
@@ -45,28 +46,44 @@ test("Spec 070 - RF-1: resolverAccionesCrudCuentaContable determina acciones CRU
   assert.equal(resInc.selectedAccount.code, "4.1.01");
 });
 
-test("Spec 070 - RF-2 & RF-3: index.html incluye #category-plan-context-menu dentro de #app-modal y submodal #app-submodal", () => {
-  const modalStart = htmlContent.indexOf('id="app-modal"');
-  const modalEnd = htmlContent.indexOf("</dialog>", modalStart);
-  assert.ok(modalStart !== -1 && modalEnd > modalStart, "Debe existir <dialog id=\"app-modal\">");
-  const appModalBlock = htmlContent.slice(modalStart, modalEnd);
+test("Spec 070 - RF-2 & RF-3: index.html define <dialog id=\"category-plan-context-menu\"> en top-layer independiente y <dialog id=\"app-submodal\">", () => {
+  // #category-plan-context-menu debe ser un <dialog> propio (no atrapado por el transform/overflow de #app-modal)
+  assert.match(htmlContent, /<dialog[^>]*id="category-plan-context-menu"/i,
+    "#category-plan-context-menu debe ser un <dialog> independiente en top-layer para no quedar recortado por #app-modal");
 
-  assert.ok(appModalBlock.includes('id="category-plan-context-menu"'),
-    "#category-plan-context-menu debe vivir dentro de #app-modal para renderizarse en el top-layer");
-  assert.ok(appModalBlock.includes('id="ctx-plan-create"'), "Debe existir opción Crear Cuenta (#ctx-plan-create)");
-  assert.ok(appModalBlock.includes('id="ctx-plan-create-sub"'), "Debe existir opción Crear Subcuenta (#ctx-plan-create-sub)");
-  assert.ok(appModalBlock.includes('id="ctx-plan-edit"'), "Debe existir opción Editar Cuenta (#ctx-plan-edit)");
-  assert.ok(appModalBlock.includes('id="ctx-plan-view-all"'), "Debe existir opción Ver/Gestionar Catálogo (#ctx-plan-view-all)");
-  assert.ok(appModalBlock.includes('id="ctx-plan-delete"'), "Debe existir opción Eliminar Cuenta (#ctx-plan-delete)");
+  const menuStart = htmlContent.indexOf('id="category-plan-context-menu"');
+  const menuEnd = htmlContent.indexOf("</dialog>", menuStart);
+  assert.ok(menuStart !== -1 && menuEnd > menuStart);
+  const menuBlock = htmlContent.slice(menuStart, menuEnd);
+
+  assert.ok(menuBlock.includes('id="ctx-plan-create"'), "Debe existir opción Crear Cuenta (#ctx-plan-create)");
+  assert.ok(menuBlock.includes('id="ctx-plan-create-sub"'), "Debe existir opción Crear Subcuenta (#ctx-plan-create-sub)");
+  assert.ok(menuBlock.includes('id="ctx-plan-edit"'), "Debe existir opción Editar Cuenta (#ctx-plan-edit)");
+  assert.ok(menuBlock.includes('id="ctx-plan-view-all"'), "Debe existir opción Ver/Gestionar Catálogo (#ctx-plan-view-all)");
+  assert.ok(menuBlock.includes('id="ctx-plan-delete"'), "Debe existir opción Eliminar Cuenta (#ctx-plan-delete)");
 
   assert.ok(htmlContent.includes('id="app-submodal"'), "Debe existir <dialog id=\"app-submodal\"> para CRUD sin perder el formulario de movimiento");
   assert.ok(htmlContent.includes('id="submodal-title"') && htmlContent.includes('id="submodal-body"'),
     "#app-submodal debe incluir #submodal-title y #submodal-body");
 });
 
-test("Spec 070 - RF-2, RF-3 & RF-4: app.js vincula contextmenu en Categoría/Cuenta Contable y refresca el selector sin cerrar #app-modal", () => {
-  assert.ok(appJsSource.includes("abrirMenuContextualCuentaContable"),
-    "app.js debe implementar abrirMenuContextualCuentaContable");
+test("Spec 070 - RF-2 (CSS Top-Layer): styles.css evita containing-block/clipping en dialog#category-plan-context-menu y modal-enter", () => {
+  assert.ok(cssContent.includes("dialog#category-plan-context-menu"),
+    "styles.css debe estilizar dialog#category-plan-context-menu con posicionamiento viewport limpio");
+  assert.match(cssContent, /dialog#category-plan-context-menu[\s\S]*?inset:\s*auto\s*!important/i,
+    "dialog#category-plan-context-menu debe resetear inset: auto !important para posicionarse en (clientX, clientY)");
+  assert.match(cssContent, /@keyframes\s+modal-enter[\s\S]*?transform:\s*none/i,
+    "modal-enter debe terminar en transform: none para no atrapar elementos fixed dentro de diálogos");
+});
+
+test("Spec 070 - RF-2, RF-3 & RF-4: app.js abre #category-plan-context-menu con showModal() en clic derecho/botón CRUD y refresca sin cerrar #app-modal", () => {
+  const fnStart = appJsSource.indexOf("function abrirMenuContextualCuentaContable");
+  const fnEnd = appJsSource.indexOf("function eliminarCuentaContableConConfirmacion", fnStart);
+  assert.ok(fnStart !== -1 && fnEnd > fnStart);
+  const fnBody = appJsSource.slice(fnStart, fnEnd);
+
+  assert.ok(fnBody.includes("menu.showModal"),
+    "abrirMenuContextualCuentaContable debe abrir el <dialog> menú con menu.showModal() para mostrarse encima de #app-modal");
   assert.ok(appJsSource.includes("cerrarMenuContextualCuentaContable"),
     "app.js debe implementar cerrarMenuContextualCuentaContable");
   assert.ok(appJsSource.includes("openPlanCatalogCrudSubmodal"),
