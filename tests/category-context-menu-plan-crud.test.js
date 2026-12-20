@@ -67,21 +67,30 @@ test("Spec 070 - RF-2 & RF-3: index.html define <dialog id=\"category-plan-conte
     "#app-submodal debe incluir #submodal-title y #submodal-body");
 });
 
-test("Spec 070 - RF-2 (CSS Top-Layer): styles.css evita containing-block/clipping en dialog#category-plan-context-menu y modal-enter", () => {
+test("Spec 070 - RF-2 (CSS Top-Layer): styles.css evita containing-block/clipping y no bloquea left/top con inset !important", () => {
   assert.ok(cssContent.includes("dialog#category-plan-context-menu"),
     "styles.css debe estilizar dialog#category-plan-context-menu con posicionamiento viewport limpio");
-  assert.match(cssContent, /dialog#category-plan-context-menu[\s\S]*?inset:\s*auto\s*!important/i,
-    "dialog#category-plan-context-menu debe resetear inset: auto !important para posicionarse en (clientX, clientY)");
+  assert.match(cssContent, /dialog#category-plan-context-menu[\s\S]*?inset:\s*auto;/i,
+    "dialog#category-plan-context-menu debe usar inset: auto sin !important para que menu.style.left/top posicionen en (clientX, clientY)");
+  assert.equal(/dialog#category-plan-context-menu[\s\S]*?inset:\s*auto\s*!important/i.test(cssContent), false,
+    "No debe usar inset: auto !important porque anula menu.style.left y menu.style.top");
   assert.match(cssContent, /@keyframes\s+modal-enter[\s\S]*?transform:\s*none/i,
     "modal-enter debe terminar en transform: none para no atrapar elementos fixed dentro de diálogos");
 });
 
-test("Spec 070 - RF-2, RF-3 & RF-4: app.js abre #category-plan-context-menu con showModal() en clic derecho/botón CRUD y refresca sin cerrar #app-modal", () => {
+test("Spec 070 - RF-2, RF-3 & RF-4: app.js autocrea/actualiza dialogos CRUD (inmune a index.html cacheado) y abre con showModal()", () => {
+  assert.ok(appJsSource.includes("function ensureCategoryCrudMenuDialog()"),
+    "app.js debe implementar ensureCategoryCrudMenuDialog() para garantizar el <dialog> aunque index.html esté cacheado");
+  assert.ok(appJsSource.includes("function ensureSubmodalDialog()"),
+    "app.js debe implementar ensureSubmodalDialog() para garantizar #app-submodal aunque index.html esté cacheado");
+
   const fnStart = appJsSource.indexOf("function abrirMenuContextualCuentaContable");
   const fnEnd = appJsSource.indexOf("function eliminarCuentaContableConConfirmacion", fnStart);
   assert.ok(fnStart !== -1 && fnEnd > fnStart);
   const fnBody = appJsSource.slice(fnStart, fnEnd);
 
+  assert.ok(fnBody.includes("ensureCategoryCrudMenuDialog()"),
+    "abrirMenuContextualCuentaContable debe usar ensureCategoryCrudMenuDialog()");
   assert.ok(fnBody.includes("menu.showModal"),
     "abrirMenuContextualCuentaContable debe abrir el <dialog> menú con menu.showModal() para mostrarse encima de #app-modal");
   assert.ok(appJsSource.includes("cerrarMenuContextualCuentaContable"),

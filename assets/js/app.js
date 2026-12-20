@@ -352,6 +352,163 @@
   // ========================================================
   let activeCategoryCrudContext = null;
 
+  function ensureSubmodalDialog() {
+    let submodal = document.getElementById("app-submodal");
+    if (!submodal || submodal.tagName !== "DIALOG" || submodal.parentNode !== document.body) {
+      if (submodal && submodal.parentNode) submodal.parentNode.removeChild(submodal);
+      submodal = document.createElement("dialog");
+      submodal.id = "app-submodal";
+      submodal.className = "rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-[95vw] mx-auto backdrop:bg-slate-950/50";
+      submodal.innerHTML = `
+        <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <h3 id="submodal-title" class="font-bold text-sm text-slate-900 dark:text-white">Gestión de Cuentas Contables</h3>
+          <button type="button" id="submodal-close-btn" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="submodal-body" class="p-4 sm:p-5 text-xs text-slate-600 dark:text-slate-300 max-h-[75vh] overflow-y-auto"></div>
+      `;
+      document.body.appendChild(submodal);
+    }
+    if (!submodal.dataset.submodalWired) {
+      submodal.dataset.submodalWired = "1";
+      submodal.querySelector("#submodal-close-btn")?.addEventListener("click", () => {
+        submodal.close();
+      });
+    }
+    return submodal;
+  }
+
+  function ensureCategoryCrudMenuDialog() {
+    let menu = document.getElementById("category-plan-context-menu");
+    if (!menu || menu.tagName !== "DIALOG" || menu.parentNode !== document.body) {
+      if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+      menu = document.createElement("dialog");
+      menu.id = "category-plan-context-menu";
+      menu.className = "hidden";
+      menu.innerHTML = `
+        <div class="min-w-[240px] max-w-[92vw] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl py-1 text-xs text-slate-700 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div class="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/50 rounded-t-xl">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">CRUD Cuentas Contables</p>
+            <p id="ctx-plan-selected-label" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">—</p>
+          </div>
+          <div class="py-1">
+            <button type="button" id="ctx-plan-create" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-500 flex-shrink-0"></i>
+              <span>Nueva Cuenta Contable</span>
+            </button>
+            <button type="button" id="ctx-plan-create-sub" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+              <i data-lucide="corner-down-right" class="w-4 h-4 text-indigo-500 flex-shrink-0"></i>
+              <span>Nueva Subcuenta aquí</span>
+            </button>
+            <button type="button" id="ctx-plan-edit" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+              <i data-lucide="pencil" class="w-4 h-4 text-blue-500 flex-shrink-0"></i>
+              <span>Editar Cuenta Seleccionada</span>
+            </button>
+            <button type="button" id="ctx-plan-view-all" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors font-medium">
+              <i data-lucide="list-tree" class="w-4 h-4 text-amber-500 flex-shrink-0"></i>
+              <span>Ver / Gestionar Catálogo</span>
+            </button>
+          </div>
+          <div class="py-1">
+            <button type="button" id="ctx-plan-delete" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 transition-colors font-medium">
+              <i data-lucide="trash-2" class="w-4 h-4 flex-shrink-0"></i>
+              <span>Eliminar Cuenta Seleccionada</span>
+            </button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(menu);
+    }
+
+    // Estilos inline defensivos (funciona incluso si styles.css estuviera cacheado)
+    menu.style.margin = "0";
+    menu.style.padding = "0";
+    menu.style.position = "fixed";
+    menu.style.right = "auto";
+    menu.style.bottom = "auto";
+    menu.style.overflow = "visible";
+    menu.style.background = "transparent";
+    menu.style.border = "none";
+    menu.style.animation = "none";
+    menu.style.transform = "none";
+
+    if (!menu.dataset.crudWired) {
+      menu.dataset.crudWired = "1";
+
+      menu.querySelector("#ctx-plan-create")?.addEventListener("click", () => {
+        const ctx = activeCategoryCrudContext;
+        cerrarMenuContextualCuentaContable();
+        if (!ctx) return;
+        openPlanAccountModal(null, null, {
+          useSubmodal: true,
+          defaultClassNumber: ctx.crudInfo?.defaultClassNumber || 5,
+          onSaved: (saved) => {
+            if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
+          }
+        });
+      });
+
+      menu.querySelector("#ctx-plan-create-sub")?.addEventListener("click", () => {
+        const ctx = activeCategoryCrudContext;
+        cerrarMenuContextualCuentaContable();
+        if (!ctx || !ctx.crudInfo?.suggestedParentCode) return;
+        openPlanAccountModal(null, ctx.crudInfo.suggestedParentCode, {
+          useSubmodal: true,
+          defaultClassNumber: ctx.crudInfo.defaultClassNumber || 5,
+          onSaved: (saved) => {
+            if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
+          }
+        });
+      });
+
+      menu.querySelector("#ctx-plan-edit")?.addEventListener("click", () => {
+        const ctx = activeCategoryCrudContext;
+        cerrarMenuContextualCuentaContable();
+        if (!ctx || !ctx.crudInfo?.selectedAccount) return;
+        openPlanAccountModal(ctx.crudInfo.selectedAccount.id, null, {
+          useSubmodal: true,
+          defaultClassNumber: ctx.crudInfo.defaultClassNumber || 5,
+          onSaved: (saved) => {
+            if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
+          }
+        });
+      });
+
+      menu.querySelector("#ctx-plan-view-all")?.addEventListener("click", () => {
+        const ctx = activeCategoryCrudContext;
+        cerrarMenuContextualCuentaContable();
+        if (!ctx) return;
+        openPlanCatalogCrudSubmodal({
+          movementType: ctx.movementType || "expense",
+          selectedValue: ctx.selectedValue || "",
+          onRefreshCategory: ctx.onRefreshCategory
+        });
+      });
+
+      menu.querySelector("#ctx-plan-delete")?.addEventListener("click", () => {
+        const ctx = activeCategoryCrudContext;
+        cerrarMenuContextualCuentaContable();
+        if (!ctx || !ctx.crudInfo?.selectedAccount) return;
+        eliminarCuentaContableConConfirmacion(ctx.crudInfo.selectedAccount, () => {
+          if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(null);
+        });
+      });
+
+      menu.addEventListener("click", (e) => {
+        if (e.target === menu) {
+          cerrarMenuContextualCuentaContable();
+        }
+      });
+
+      menu.addEventListener("cancel", () => {
+        cerrarMenuContextualCuentaContable();
+      });
+    }
+
+    return menu;
+  }
+
   function cerrarMenuContextualCuentaContable() {
     const menu = document.getElementById("category-plan-context-menu");
     if (menu) {
@@ -364,7 +521,7 @@
   }
 
   function abrirMenuContextualCuentaContable(x, y, config = {}) {
-    const menu = document.getElementById("category-plan-context-menu");
+    const menu = ensureCategoryCrudMenuDialog();
     if (!menu) return;
 
     const fullCatalog = getPlanCatalog();
@@ -457,8 +614,8 @@
     if (posY + menuHeight > windowHeight - 10) {
       posY = Math.max(10, windowHeight - menuHeight - 10);
     }
-    menu.style.left = `${Math.max(10, Math.round(posX))}px`;
-    menu.style.top = `${Math.max(10, Math.round(posY))}px`;
+    menu.style.setProperty("left", `${Math.max(10, Math.round(posX))}px`, "important");
+    menu.style.setProperty("top", `${Math.max(10, Math.round(posY))}px`, "important");
   }
 
   function eliminarCuentaContableConConfirmacion(target, onDeleted = null) {
@@ -504,9 +661,9 @@
   }
 
   function openPlanCatalogCrudSubmodal({ movementType = "expense", selectedValue = "", onRefreshCategory = null } = {}) {
-    const submodal = document.getElementById("app-submodal");
-    const titleEl = document.getElementById("submodal-title");
-    const bodyEl = document.getElementById("submodal-body");
+    const submodal = ensureSubmodalDialog();
+    const titleEl = submodal ? submodal.querySelector("#submodal-title") : null;
+    const bodyEl = submodal ? submodal.querySelector("#submodal-body") : null;
     if (!submodal || !titleEl || !bodyEl) return;
 
     const classNum = movementType === "income" ? 4 : 5;
@@ -5577,9 +5734,9 @@
     const parentAccount = initialParentCode ? fullCatalog.find(c => c.code === initialParentCode) : null;
 
     const useSubmodal = Boolean(options && options.useSubmodal);
-    const modal = document.getElementById(useSubmodal ? "app-submodal" : "app-modal");
-    const modalTitle = document.getElementById(useSubmodal ? "submodal-title" : "modal-title");
-    const modalBody = document.getElementById(useSubmodal ? "submodal-body" : "modal-body");
+    const modal = useSubmodal ? ensureSubmodalDialog() : document.getElementById("app-modal");
+    const modalTitle = useSubmodal ? modal?.querySelector("#submodal-title") : document.getElementById("modal-title");
+    const modalBody = useSubmodal ? modal?.querySelector("#submodal-body") : document.getElementById("modal-body");
     if (!modal || !modalTitle || !modalBody) return;
 
     modalTitle.textContent = existing
@@ -7674,101 +7831,22 @@
       if (id) solicitarEliminarTransaccion(id);
     });
 
-    // Acciones del Menú Contextual CRUD de Cuentas Contables desde Registrar Movimiento (Spec 070)
-    document.getElementById("submodal-close-btn")?.addEventListener("click", () => {
-      document.getElementById("app-submodal")?.close();
-    });
-
-    document.getElementById("ctx-plan-create")?.addEventListener("click", () => {
-      const ctx = activeCategoryCrudContext;
-      cerrarMenuContextualCuentaContable();
-      if (!ctx) return;
-      openPlanAccountModal(null, null, {
-        useSubmodal: true,
-        defaultClassNumber: ctx.crudInfo?.defaultClassNumber || 5,
-        onSaved: (saved) => {
-          if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
-        }
-      });
-    });
-
-    document.getElementById("ctx-plan-create-sub")?.addEventListener("click", () => {
-      const ctx = activeCategoryCrudContext;
-      cerrarMenuContextualCuentaContable();
-      if (!ctx || !ctx.crudInfo?.suggestedParentCode) return;
-      openPlanAccountModal(null, ctx.crudInfo.suggestedParentCode, {
-        useSubmodal: true,
-        defaultClassNumber: ctx.crudInfo.defaultClassNumber || 5,
-        onSaved: (saved) => {
-          if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
-        }
-      });
-    });
-
-    document.getElementById("ctx-plan-edit")?.addEventListener("click", () => {
-      const ctx = activeCategoryCrudContext;
-      cerrarMenuContextualCuentaContable();
-      if (!ctx || !ctx.crudInfo?.selectedAccount) return;
-      openPlanAccountModal(ctx.crudInfo.selectedAccount.id, null, {
-        useSubmodal: true,
-        defaultClassNumber: ctx.crudInfo.defaultClassNumber || 5,
-        onSaved: (saved) => {
-          if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(saved?.code || null);
-        }
-      });
-    });
-
-    document.getElementById("ctx-plan-view-all")?.addEventListener("click", () => {
-      const ctx = activeCategoryCrudContext;
-      cerrarMenuContextualCuentaContable();
-      if (!ctx) return;
-      openPlanCatalogCrudSubmodal({
-        movementType: ctx.movementType || "expense",
-        selectedValue: ctx.selectedValue || "",
-        onRefreshCategory: ctx.onRefreshCategory
-      });
-    });
-
-    document.getElementById("ctx-plan-delete")?.addEventListener("click", () => {
-      const ctx = activeCategoryCrudContext;
-      cerrarMenuContextualCuentaContable();
-      if (!ctx || !ctx.crudInfo?.selectedAccount) return;
-      eliminarCuentaContableConConfirmacion(ctx.crudInfo.selectedAccount, () => {
-        if (typeof ctx.onRefreshCategory === "function") ctx.onRefreshCategory(null);
-      });
-    });
-
-    // Cierre del diálogo menú contextual de categoría al hacer clic en su backdrop o presionar Escape (Spec 070)
-    const catMenuDialog = document.getElementById("category-plan-context-menu");
-    catMenuDialog?.addEventListener("click", (e) => {
-      if (e.target === catMenuDialog) {
-        cerrarMenuContextualCuentaContable();
-      }
-    });
-    catMenuDialog?.addEventListener("cancel", () => {
-      cerrarMenuContextualCuentaContable();
-    });
-
+    // Asegurar cierre del menú contextual CRUD de categorías si se cierra #app-modal (Spec 070)
     document.getElementById("app-modal")?.addEventListener("close", () => {
       cerrarMenuContextualCuentaContable();
     });
 
-    // Cierre de menús contextuales al hacer clic fuera, scroll o presionar Escape (Spec 049 & Spec 070)
+    // Cierre de menú contextual de movimientos al hacer clic fuera o presionar Escape (Spec 049)
     document.addEventListener("click", (e) => {
       const menu = document.getElementById("tx-context-menu");
       if (menu && !menu.contains(e.target) && !e.target.closest(".btn-tx-actions-menu")) {
         cerrarMenuContextualMovimiento();
-      }
-      const catMenu = document.getElementById("category-plan-context-menu");
-      if (catMenu && !catMenu.contains(e.target) && !e.target.closest("#btn-category-crud-menu")) {
-        cerrarMenuContextualCuentaContable();
       }
     });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         cerrarMenuContextualMovimiento();
-        cerrarMenuContextualCuentaContable();
       }
     });
 

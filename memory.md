@@ -471,6 +471,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 3. Historial de cambios
 
+- **2026-12-20 — Spec 070 (Hotfix Auto-Creación DOM + Posicionamiento): Menú CRUD Inmune a `index.html`/`styles.css` Cacheados (SDD):**
+  - **Causa Raíz:** (1) `inset: auto !important;` en `styles.css` bloqueaba los valores inline `menu.style.left`/`top`; (2) si `index.html` estaba en caché del navegador/SW (`v54`/`v55`), `document.getElementById("category-plan-context-menu")` devolvía `null` o el antiguo `<div>` sin `.showModal()`; (3) el listener global `document.addEventListener("click")` competía con el cierre del propio `<dialog>`.
+  - **Solución:** Creados `ensureCategoryCrudMenuDialog()` y `ensureSubmodalDialog()` en `assets/js/app.js` para autocrear/actualizar ambos `<dialog>` directamente sobre `document.body` con estilos defensivos y listeners idempotentes; eliminado `!important` de `inset: auto` en `assets/css/styles.css` y aplicado `setProperty("left"/"top", ..., "important")` en `abrirMenuContextualCuentaContable()`.
+  - Suite completa **351/351 pruebas en verde** (incluida integridad sintáctica) y caché PWA bumped a `contapersonal-v57`.
+
 - **2026-12-20 — Spec 070 (Hotfix Top-Layer): Corrección de Visibilidad del Menú Contextual CRUD de Cuentas Contables (SDD):**
   - **Causa Raíz:** `@keyframes modal-enter` terminaba en `transform: scale(1) translateY(0)` con `forwards`, convirtiendo a `<dialog id="app-modal">` en containing-block de hijos `position: fixed`; al asignar coordenadas de viewport (`clientX`, `clientY`) al menú contextual dentro de `#app-modal`, quedaba posicionado fuera del ancho del diálogo y recortado por su `overflow`.
   - **Solución:** Promovido `#category-plan-context-menu` a `<dialog>` nativo independiente abierto vía `.showModal()` encima de `#app-modal` (con `inset: auto !important; margin: 0 !important; animation: none !important; transform: none !important;` y `::backdrop` transparente en `assets/css/styles.css`), cambiado `modal-enter` final a `transform: none` y añadido soporte de clic derecho también en partidas Split (`.split-select-target`).
