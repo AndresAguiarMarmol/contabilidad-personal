@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Menú Contextual (Clic Derecho) con CRUD de Cuentas Contables desde Registrar Movimiento (Spec 070):**
+  - **Resolución Pura de Elegibilidad CRUD (`Calculations.resolverAccionesCrudCuentaContable`):** Identifica la cuenta contable seleccionada en `#tx-input-category`, determina la clase por defecto (`4` para ingresos, `5` para gastos), calcula el `suggestedParentCode` para crear subcuentas y evalúa `canEdit` / `canDelete` respetando las protecciones de `puedeEliminarCuentaPlan()`.
+  - **Menú Contextual en Top-Layer dentro de `#app-modal` (`index.html` y `assets/js/app.js`):** Montado `#category-plan-context-menu` dentro de `<dialog id="app-modal">` para garantizar renderizado sobre el modal abierto (top-layer). Activado con **clic derecho** sobre `#tx-input-category` / `#col-category`, long-press táctil en móvil o mediante el botón discreto `#btn-category-crud-menu` (*"CRUD"*). Ofrece: **Nueva Cuenta Contable**, **Nueva Subcuenta aquí**, **Editar Cuenta Seleccionada**, **Ver / Gestionar Catálogo** y **Eliminar Cuenta Seleccionada**.
+  - **Submodal Apilado sin Perder Datos del Movimiento (`<dialog id="app-submodal">`):** Las operaciones de Crear, Editar y Ver/Gestionar Catálogo (`openPlanCatalogCrudSubmodal` y `openPlanAccountModal(..., { useSubmodal: true })`) se abren sobre `<dialog id="app-submodal">` encima de `#app-modal`, manteniendo intactos monto, fecha, proveedor, cuenta y comprobante PDF. Al guardar o eliminar, `#tx-input-category` se refresca al instante y autoselecciona la cuenta creada/editada, sincronizando con Cloud Firestore.
+  - Suite TDD Red-Green en `tests/category-context-menu-plan-crud.test.js` (3/3 aprobadas; 350/350 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Pantalla de Presentación "ContaPro" en Degradado de Verdes Dólar Americano (Spec 069):**
   - **Identidad Financiera Universal (`index.html`):** Sustituido el esquema tricolor anterior (Spec 055) en `#app-splash-screen` por un degradado continuo de verdes que se inicia en **Verde Dólar Americano (`#85BB65`)** y transita hacia tonos esmeralda (`#4ADE80` → `#10B981` → `#059669`), aplicado sobre el título `#splash-brand-title` (`ContaPro`) con `background-clip: text` y `-webkit-background-clip: text` (compatible con Safari iOS y Chromium) y brillo verde sutil (`drop-shadow`).
   - **Barra Decorativa Coherente:** `#splash-brand-bar` debajo del título adopta el mismo degradado continuo de verdes.
@@ -464,6 +470,14 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-20 — Spec 070: Menú Contextual (Clic Derecho) con CRUD de Cuentas Contables en Registrar Movimiento (SDD):**
+  - Creada especificación formal `specs/070-category-context-menu-plan-crud/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/category-context-menu-plan-crud.test.js` (3 pruebas unitarias cubriendo `resolverAccionesCrudCuentaContable`, montaje de `#category-plan-context-menu` en top-layer dentro de `#app-modal`, existencia de `#app-submodal` y enlaces en `app.js`, alcanzando 350/350 pruebas totales en verde).
+  - Actualizado `index.html`: Incorporados `#category-plan-context-menu` dentro de `#app-modal` y el diálogo secundario apilado `<dialog id="app-submodal">`.
+  - Actualizado `assets/js/financeCalculations.js`: Nueva función pura `resolverAccionesCrudCuentaContable()`.
+  - Actualizado `assets/js/app.js`: Implementados `abrirMenuContextualCuentaContable`, `cerrarMenuContextualCuentaContable`, `eliminarCuentaContableConConfirmacion`, `openPlanCatalogCrudSubmodal`, soporte `useSubmodal`/`onSaved` en `openPlanAccountModal` y eventos `contextmenu` / long-press / `#btn-category-crud-menu` en `#col-category` con refresco instantáneo del selector sin perder los datos del movimiento.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v55`.
 
 - **2026-12-14 — Spec 069: Pantalla de Presentación "ContaPro" con Degradado de Verdes Dólar Americano (SDD):**
   - Creada especificación formal `specs/069-splash-contapro-dollar-green-gradient/spec.md` (formato EARS).

@@ -4103,6 +4103,51 @@
     return { matched: false };
   }
 
+  /**
+   * Resuelve la cuenta seleccionada y elegibilidad de acciones CRUD para el menú contextual de Cuentas Contables (Spec 070).
+   * @param {string|null} selectedCodeOrName Código, ID o nombre seleccionado en #tx-input-category
+   * @param {Array} fullCatalog Catálogo completo de cuentas contables
+   * @param {string} [movementType="expense"] Tipo de movimiento activo ("expense" | "income" | "split")
+   * @returns {{ selectedAccount: Object|null, defaultClassNumber: number, suggestedParentCode: string|null, canEdit: boolean, canDelete: boolean, deleteReason: string|null }}
+   */
+  function resolverAccionesCrudCuentaContable(selectedCodeOrName, fullCatalog = [], movementType = "expense") {
+    const catalog = Array.isArray(fullCatalog) ? fullCatalog : [];
+    const defaultClassNumber = movementType === "income" ? 4 : 5;
+    const raw = selectedCodeOrName !== undefined && selectedCodeOrName !== null
+      ? String(selectedCodeOrName).trim()
+      : "";
+    const rawLower = raw.toLowerCase();
+
+    let selectedAccount = null;
+    if (rawLower) {
+      selectedAccount = catalog.find(c => c && c.code && String(c.code).trim().toLowerCase() === rawLower)
+        || catalog.find(c => c && c.id && String(c.id).trim().toLowerCase() === rawLower)
+        || catalog.find(c => c && c.name && String(c.name).trim().toLowerCase() === rawLower)
+        || null;
+    }
+
+    let suggestedParentCode = null;
+    if (selectedAccount) {
+      suggestedParentCode = selectedAccount.parentCode
+        ? String(selectedAccount.parentCode)
+        : (selectedAccount.code ? String(selectedAccount.code) : null);
+    }
+
+    const canEdit = Boolean(selectedAccount);
+    const deleteCheck = selectedAccount
+      ? puedeEliminarCuentaPlan(selectedAccount)
+      : { puede: false, motivo: "Selecciona una cuenta contable para eliminar." };
+
+    return {
+      selectedAccount,
+      defaultClassNumber,
+      suggestedParentCode,
+      canEdit,
+      canDelete: Boolean(deleteCheck && deleteCheck.puede),
+      deleteReason: (deleteCheck && !deleteCheck.puede) ? (deleteCheck.motivo || "No se puede eliminar esta cuenta.") : null
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -4169,6 +4214,7 @@
     obtenerCategoriasDesdePlan,
     resolverCategoriaPlan,
     resolverValorSelectorCategoria,
+    resolverAccionesCrudCuentaContable,
     generarSiguienteCodigoSubcuenta,
     fusionarEstadoContable,
     sanearWorkspaceParaNube,
