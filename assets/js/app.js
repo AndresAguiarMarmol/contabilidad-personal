@@ -812,7 +812,46 @@
     setTimeout(() => bodyEl.querySelector("#submodal-plan-search")?.focus(), 40);
   }
 
-  // Conversión optimizada de fotos/imágenes a PDF (Spec 033)
+  // Preprocesamiento de imagen de alta resolución en escala de grises y contraste para OCR Tesseract (Spec 071)
+  function prepararCanvasParaOcr(img) {
+    const maxOcrDim = 1800;
+    let w = img.naturalWidth || img.width || 800;
+    let h = img.naturalHeight || img.height || 800;
+    if (w > maxOcrDim || h > maxOcrDim) {
+      if (w > h) {
+        h = Math.round((h * maxOcrDim) / w);
+        w = maxOcrDim;
+      } else {
+        w = Math.round((w * maxOcrDim) / h);
+        h = maxOcrDim;
+      }
+    }
+    const ocrCanvas = document.createElement("canvas");
+    ocrCanvas.width = w;
+    ocrCanvas.height = h;
+    const ctx = ocrCanvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const contrast = 1.35;
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const boosted = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
+        data[i] = boosted;
+        data[i + 1] = boosted;
+        data[i + 2] = boosted;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch (e) {
+      // Si el canvas tiene restricciones CORS, mantener imagen sin filtro de píxeles
+    }
+    return ocrCanvas;
+  }
+
+  // Conversión optimizada de fotos/imágenes a PDF (Spec 033 & Spec 071)
   function convertirImagenAPdf(file, callback) {
     if (!file) return;
     const reader = new FileReader();
@@ -820,7 +859,10 @@
       const dataUrl = e.target.result;
       const img = new Image();
       img.onload = function () {
-        // Redimensionar si excede 800px para mantener tamaño ultraligero (~30-60KB) garantizando legibilidad y cuota Firestore (Spec 041)
+        // Canvas dedicado en alta resolución + contraste para OCR Tesseract (Spec 071)
+        const ocrCanvas = prepararCanvasParaOcr(img);
+
+        // Redimensionar copia PDF si excede 800px para mantener tamaño ultraligero (~30-60KB) en Firestore (Spec 041)
         const maxDim = 800;
         let w = img.width;
         let h = img.height;
@@ -851,7 +893,7 @@
             });
             pdf.addImage(compressedJpeg, "JPEG", 0, 0, w, h);
             const pdfDataUri = pdf.output("datauristring");
-            callback(null, pdfDataUri, canvas);
+            callback(null, pdfDataUri, ocrCanvas);
             return;
           } catch (err) {
             console.warn("Fallo jsPDF, usando compresión base:", err);
@@ -859,7 +901,7 @@
         }
 
         // Fallback: Si no está jsPDF cargado, enviar el JPEG comprimido DataURL
-        callback(null, compressedJpeg, canvas);
+        callback(null, compressedJpeg, ocrCanvas);
       };
       img.onerror = function (err) {
         callback(err || new Error("Error cargando imagen."));
@@ -872,8 +914,44 @@
     reader.readAsDataURL(file);
   }
 
+  // Reconstruye líneas visuales reales desde los ítems de texto de PDF.js usando coordenada Y (Spec 071)
+  function reconstruirLineasDesdeItemsPdf(items) {
+    if (!Array.isArray(items) || items.length === 0) return "";
+    const positioned = items
+      .filter(it => it && typeof it.str === "string" && it.str.trim().length > 0)
+      .map(it => {
+        const tx = Array.isArray(it.transform) ? it.transform : [1, 0, 0, 1, 0, 0];
+        return {
+          str: it.str.trim(),
+          x: Number(tx[4]) || 0,
+          y: Number(tx[5]) || 0,
+          hasEOL: Boolean(it.hasEOL)
+        };
+      });
+
+    if (positioned.length === 0) return "";
+
+    // Agrupar ítems cuya coordenada Y difiera en <= 4pt como la misma línea visual
+    const rows = [];
+    positioned.forEach(item => {
+      let row = rows.find(r => Math.abs(r.y - item.y) <= 4);
+      if (!row) {
+        row = { y: item.y, items: [] };
+        rows.push(row);
+      }
+      row.items.push(item);
+    });
+
+    // Ordenar líneas de arriba hacia abajo (Y descendente en coordenadas PDF) y texto de izquierda a derecha
+    rows.sort((a, b) => b.y - a.y);
+    return rows.map(r => {
+      r.items.sort((a, b) => a.x - b.x);
+      return r.items.map(it => it.str).join(" ");
+    }).join("\n");
+  }
+
   // ========================================================
-  // EXTRACCIÓN DE TEXTO Y DATOS DE FACTURAS/BOLETAS (SPEC 034)
+  // EXTRACCIÓN DE TEXTO Y DATOS DE FACTURAS/BOLETAS (SPEC 034 & SPEC 071)
   // ========================================================
   async function extraerTextoDesdePdf(dataUrl) {
     if (!dataUrl) return "";
@@ -899,9 +977,29 @@
         for (let p = 1; p <= maxPages; p++) {
           const page = await pdfDoc.getPage(p);
           const content = await page.getTextContent();
-          const pageText = content.items.map(item => item.str).join(" ");
-          fullText += pageText + "\n";
+          const pageText = reconstruirLineasDesdeItemsPdf(content.items);
+          if (pageText) fullText += pageText + "\n";
         }
+
+        // Fallback OCR automático si el PDF es escaneado / solo imagen (Spec 071)
+        if (fullText.trim().length < 20 && pdfDoc.numPages >= 1 && typeof extraerTextoDesdeImagen === "function") {
+          try {
+            const firstPage = await pdfDoc.getPage(1);
+            const viewport = firstPage.getViewport({ scale: 2.0 });
+            const canvas = document.createElement("canvas");
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext("2d");
+            await firstPage.render({ canvasContext: ctx, viewport }).promise;
+            const ocrText = await extraerTextoDesdeImagen(canvas);
+            if (ocrText && ocrText.trim().length > fullText.trim().length) {
+              fullText = ocrText;
+            }
+          } catch (ocrPdfErr) {
+            console.warn("Fallback OCR en PDF escaneado falló:", ocrPdfErr);
+          }
+        }
+
         return fullText;
       }
     } catch (err) {
@@ -4732,8 +4830,9 @@
     async function procesarTextoYAutocompletar(texto) {
       if (!texto || !Calculations || typeof Calculations.extraerDatosDesdeTextoComprobante !== "function") return;
       const catalog = getPlanCatalog();
-      const datos = Calculations.extraerDatosDesdeTextoComprobante(texto, catalog);
+      const datos = Calculations.extraerDatosDesdeTextoComprobante(texto, catalog, state.suppliers);
       const camposDetectados = [];
+      const activeAcc = (state.accounts || []).find(a => a.id === selAccount?.value);
 
       // 1. Fecha
       if (datos.fecha) {
@@ -4744,23 +4843,29 @@
         }
       }
 
-      // 2. Monto
+      // 2. Monto (Spec 071: corrige ReferenceError formatCurrency -> formatMoney)
       if (datos.monto && Number(datos.monto) > 0) {
         const inputAmount = document.getElementById("tx-input-amount");
         if (inputAmount) {
           inputAmount.value = datos.monto;
-          camposDetectados.push(`Monto: ${formatCurrency(datos.monto)}`);
+          if (isSplitActive) updateSplitBalanceBar();
+          camposDetectados.push(`Monto: ${formatMoney(datos.monto, activeAcc?.currency)}`);
         }
       }
 
-      // 3. Proveedor (con unificación canónica con el archivo existente - Spec 041)
+      // 3. Proveedor (con unificación canónica y herencia de categoría/medio de pago - Spec 041, Spec 056 & Spec 071)
+      let matchedSavedSupplier = null;
       if (datos.proveedor) {
         const inputSupplier = document.getElementById("tx-input-supplier");
         let displaySupplier = datos.proveedor;
-        if (Calculations && Calculations.canonicalizarNombreProveedor) {
+        if (Calculations && Calculations.buscarProveedorPorNombre) {
+          matchedSavedSupplier = Calculations.buscarProveedorPorNombre(state.suppliers, datos.proveedor);
+        } else if (Calculations && Calculations.canonicalizarNombreProveedor) {
           const canonOcr = Calculations.canonicalizarNombreProveedor(datos.proveedor);
-          const matched = (state.suppliers || []).find(s => s && s.name && Calculations.canonicalizarNombreProveedor(s.name) === canonOcr);
-          if (matched) displaySupplier = matched.name;
+          matchedSavedSupplier = (state.suppliers || []).find(s => s && s.name && Calculations.canonicalizarNombreProveedor(s.name) === canonOcr) || null;
+        }
+        if (matchedSavedSupplier && matchedSavedSupplier.name) {
+          displaySupplier = matchedSavedSupplier.name;
         }
 
         if (inputSupplier) {
@@ -4773,22 +4878,25 @@
         }
       }
 
-      // 4. Medio de Pago
-      if (datos.tipoPago) {
+      // 4. Medio de Pago (prioriza el detectado en el comprobante o el habitual del proveedor)
+      const resolvedPayMethod = datos.tipoPago || (matchedSavedSupplier && matchedSavedSupplier.paymentMethod) || null;
+      if (resolvedPayMethod) {
         const inputMethod = document.getElementById("tx-input-method");
         if (inputMethod) {
-          inputMethod.value = datos.tipoPago;
-          camposDetectados.push(`Medio de pago: ${datos.tipoPago}`);
+          inputMethod.value = resolvedPayMethod;
+          camposDetectados.push(`Medio de pago: ${resolvedPayMethod}`);
         }
       }
 
-      // 5. Categoría
-      if (datos.categoriaCodigo || datos.categoria) {
+      // 5. Categoría (prioriza la cuenta asociada al proveedor guardado si existe, sino la inferida del comprobante)
+      const targetCatCode = (matchedSavedSupplier && matchedSavedSupplier.categoryCode) || datos.categoriaCodigo || null;
+      const targetCatName = (matchedSavedSupplier && matchedSavedSupplier.category) || datos.categoria || null;
+      if (targetCatCode || targetCatName) {
         const selCat = document.getElementById("tx-input-category");
         if (selCat) {
           const matchingOpt = Array.from(selCat.options).find(opt =>
-            (datos.categoriaCodigo && opt.value === datos.categoriaCodigo) ||
-            (datos.categoria && (opt.value === datos.categoria || opt.text.toLowerCase().includes(datos.categoria.toLowerCase())))
+            (targetCatCode && opt.value === targetCatCode) ||
+            (targetCatName && (opt.value === targetCatName || opt.text.toLowerCase().includes(targetCatName.toLowerCase())))
           );
           if (matchingOpt) {
             selCat.value = matchingOpt.value;

@@ -742,127 +742,406 @@
   }
 
   /**
-   * Extrae el importe total monetario de un comprobante (Spec 034 / RF-1)
+   * Normaliza un token numérico monetario de comprobantes (miles con . o ,, decimales internacionales) (Spec 071)
+   * @param {string} rawNum
+   * @returns {number|null}
+   */
+  function parsearNumeroMonetarioComprobante(rawNum) {
+    if (!rawNum || typeof rawNum !== "string") return null;
+    let cleaned = rawNum
+      .replace(/(?:US\$|USD|CLP|EUR|MXN|COP|ARS|S\/|\$|€)/gi, "")
+      .replace(/\s+/g, "")
+      .trim();
+
+    if (!cleaned || !/\d/.test(cleaned)) return null;
+    // Descartar códigos de barras o secuencias exageradamente largas sin separadores
+    if (/^\d{10,}$/.test(cleaned)) return null;
+
+    const dotMatches = cleaned.match(/\./g) || [];
+    const commaMatches = cleaned.match(/,/g) || [];
+
+    if (dotMatches.length > 0 && commaMatches.length > 0) {
+      // Ambos separadores: el último actúa como decimal
+      if (cleaned.lastIndexOf(".") < cleaned.lastIndexOf(",")) {
+        cleaned = cleaned.replace(/\./g, "").replace(",", ".");
+      } else {
+        cleaned = cleaned.replace(/,/g, "");
+      }
+    } else if (dotMatches.length > 1) {
+      // Múltiples puntos -> separador de miles (ej. 1.250.000)
+      cleaned = cleaned.replace(/\./g, "");
+    } else if (commaMatches.length > 1) {
+      // Múltiples comas -> separador de miles (ej. 1,250,000)
+      cleaned = cleaned.replace(/,/g, "");
+    } else if (dotMatches.length === 1) {
+      const [intPart, decPart] = cleaned.split(".");
+      if (decPart.length === 3 && intPart.length >= 1 && intPart.length <= 3) {
+        // 8.750 / 45.990 -> miles
+        cleaned = intPart + decPart;
+      }
+      // Si decPart tiene 1 o 2 dígitos (45.90 / 12.5), se conserva como decimal
+    } else if (commaMatches.length === 1) {
+      const [intPart, decPart] = cleaned.split(",");
+      if (decPart.length === 3 && intPart.length >= 1 && intPart.length <= 3) {
+        cleaned = intPart + decPart;
+      } else {
+        cleaned = `${intPart}.${decPart}`;
+      }
+    }
+
+    const num = Number(cleaned);
+    if (!Number.isFinite(num) || num <= 0 || num > 500000000) return null;
+    return Math.round(num * 100) / 100;
+  }
+
+  /**
+   * Extrae importes monetarios limpios desde un segmento de texto descartando RUTs, fechas, horas, folios y porcentajes (Spec 071)
+   * @param {string} segmento
+   * @param {boolean} [requireCurrencySymbol=false]
+   * @returns {number[]}
+   */
+  function extraerMontosDeSegmentoComprobante(segmento, requireCurrencySymbol = false) {
+    if (!segmento || typeof segmento !== "string") return [];
+    // Limpiar ruido no monetario antes de extraer cifras
+    let clean = segmento
+      .replace(/\b\d{1,2}\.?\d{3}\.?\d{3}\s*-\s*[0-9kK]\b/g, " ") // RUT chileno
+      .replace(/\b(?:20\d{2}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}|\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]20\d{2})\b/g, " ") // Fechas
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, " ") // Horas
+      .replace(/\b\d+(?:[.,]\d+)?\s*%/g, " ") // Porcentajes (ej. 19%)
+      .replace(/\b(?:n[°ºo]?\.?|folio|boleta|factura|doc\.?|ticket|caja|terminal|autoriz\w*)\s*#?:?\s*\d+\b/gi, " ")
+      // Unir espacios OCR alrededor de separadores de miles/decimales (ej. "8 . 750" -> "8.750")
+      .replace(/(\d)\s*([.,])\s*(\d{2,3})\b/g, "$1$2$3");
+
+    const regex = requireCurrencySymbol
+      ? /(?:US\$|USD|CLP|EUR|MXN|COP|ARS|S\/|\$|€)\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]{1,9}(?:[.,][0-9]{1,2})?)/gi
+      : /(?:(?:US\$|USD|CLP|EUR|MXN|COP|ARS|S\/|\$|€)\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]{2,9}(?:[.,][0-9]{1,2})?)/gi;
+
+    const results = [];
+    let m;
+    while ((m = regex.exec(clean)) !== null) {
+      const parsed = parsearNumeroMonetarioComprobante(m[1]);
+      if (parsed !== null) {
+        results.push(parsed);
+      }
+    }
+    return results;
+  }
+
+  /**
+   * Extrae el importe total monetario de un comprobante con motor de puntuación y tolerancia OCR (Spec 034 & Spec 071)
    * @param {string} texto 
    * @returns {number|null}
    */
   function parsearMontoComprobante(texto) {
     if (!texto || typeof texto !== "string") return null;
 
-    const lineas = texto.split(/\r?\n/);
-    const keywordsTotal = [
-      "total a pagar", "monto total", "total venta", "total clp",
-      "saldo total", "importe total", "total neto", "total $", "total:"
+    // Normalizar errores frecuentes de OCR en la palabra TOTAL (T0TAL, TOTAI, TOTA1)
+    const textoNorm = texto.replace(/\bT[0O]TA[LI1]\b/gi, "TOTAL");
+    const lineas = textoNorm.split(/\r?\n/);
+
+    const candidates = [];
+
+    const patterns = [
+      // Prioridad 1 (100): Rótulos explícitos de Total Final
+      {
+        score: 100,
+        regex: /\b(?:total\s+a\s+pagar|monto\s+total(?:\s+a\s+pagar)?|total\s+boleta|total\s+factura|total\s+documento|total\s+general|gran\s+total|grand\s+total|total\s+venta|total\s+compra|total\s+bruto|total\s+pagado|valor\s+total|importe\s+total|saldo\s+total|neto\s+a\s+pagar|amount\s+due|total\s+due|total\s+(?:clp|usd|eur|mxn|cop|ars)|total\s*\$)/gi
+      },
+      // Prioridad 2 (80): "TOTAL" independiente (no subtotal, no neto/iva/descuento/cantidad) o "A PAGAR" / "PAGADO"
+      {
+        score: 80,
+        regex: /(?<!sub[\s-]*)\b(?:total(?!\s+(?:neto|exento|afecto|iva|impuesto|descuento|dcto|art[ií]culos?|items?|[ií]tems?|unidades|productos?|cuotas?|bultos?|peso|puntos|ahorro))|a\s+pagar|monto\s+pagado|pagado\s+tarjeta|pago\s+tarjeta|pagado)\b/gi
+      },
+      // Prioridad 3 (55): "TOTAL NETO" / "MONTO NETO" solo como respaldo si no hay total final
+      {
+        score: 55,
+        regex: /\b(?:total\s+neto|monto\s+neto)\b/gi
+      }
     ];
 
-    let montoEncontrado = null;
+    const stopLabelRegex = /\b(?:vuelto|cambio|efectivo|pago\s+con|su\s+pago|iva|descuento|dcto|subtotal|sub[\s-]*total|neto|exento|propina)\b/i;
 
-    for (const linea of lineas) {
-      const lineaLower = linea.toLowerCase();
-      // Omitir líneas que sean expresamente subtotales
-      if (lineaLower.includes("subtotal") || lineaLower.includes("sub-total")) continue;
+    for (let i = 0; i < lineas.length; i++) {
+      const linea = lineas[i];
+      if (!linea || !linea.trim()) continue;
 
-      const coincideKeyword = keywordsTotal.some(kw => lineaLower.includes(kw));
+      for (const pat of patterns) {
+        pat.regex.lastIndex = 0;
+        let match;
+        while ((match = pat.regex.exec(linea)) !== null) {
+          const afterKeyword = linea.slice(match.index + match[0].length);
+          // Recortar si en la misma línea viene luego otro campo (ej. "TOTAL $ 119.000 EFECTIVO $ 120.000")
+          const nextStopIdx = afterKeyword.search(stopLabelRegex);
+          const scopedSegment = nextStopIdx >= 0 ? afterKeyword.slice(0, nextStopIdx) : afterKeyword;
 
-      if (coincideKeyword) {
-        const matches = linea.match(/(?:\$\s*)?([0-9]{1,3}(?:\.[0-9]{3})+(?:,[0-9]{2})?|[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{2})?|\b[0-9]{3,9}\b)/g);
-        if (matches && matches.length > 0) {
-          const rawNum = matches[matches.length - 1].replace(/\$/g, "").trim();
-          let cleaned = rawNum;
-          if (cleaned.includes(".") && !cleaned.includes(",")) {
-            cleaned = cleaned.replace(/\./g, "");
-          } else if (cleaned.includes(",") && !cleaned.includes(".")) {
-            cleaned = cleaned.replace(/,/g, "");
-          } else if (cleaned.includes(".") && cleaned.includes(",")) {
-            if (cleaned.indexOf(".") < cleaned.indexOf(",")) {
-              cleaned = cleaned.replace(/\./g, "").replace(",", ".");
-            } else {
-              cleaned = cleaned.replace(/,/g, "");
+          const montosEnLinea = extraerMontosDeSegmentoComprobante(scopedSegment, false);
+          if (montosEnLinea.length > 0) {
+            // Si hay varios en el segmento, el primero inmediatamente tras el rótulo es el importe del rótulo
+            candidates.push({
+              amount: montosEnLinea[0],
+              score: pat.score,
+              lineIndex: i,
+              matchIndex: match.index
+            });
+          } else {
+            // Buscar en la siguiente línea (o subsiguiente si hay línea en blanco / solo "$")
+            for (let look = 1; look <= 2 && (i + look) < lineas.length; look++) {
+              const nextLine = (lineas[i + look] || "").trim();
+              if (!nextLine) continue;
+              if (stopLabelRegex.test(nextLine) || /\b(?:fecha|hora|rut|r\.u\.t|folio|gracias|vuelto)\b/i.test(nextLine)) {
+                break;
+              }
+              const montosNext = extraerMontosDeSegmentoComprobante(nextLine, false);
+              if (montosNext.length > 0) {
+                candidates.push({
+                  amount: montosNext[0],
+                  score: pat.score - 2,
+                  lineIndex: i + look,
+                  matchIndex: 0
+                });
+                break;
+              }
+              // Si la línea siguiente tenía texto largo que no era solo símbolo de moneda, detener búsqueda
+              if (!/^(?:US\$|USD|CLP|EUR|\$|€|:|-)+$/i.test(nextLine)) {
+                break;
+              }
             }
-          }
-          const num = Number(cleaned);
-          if (!isNaN(num) && num > 0) {
-            montoEncontrado = Math.round(num);
-            break;
           }
         }
       }
     }
 
-    // Fallback: buscar "TOTAL" seguido de importe en todo el texto
-    if (montoEncontrado === null) {
-      const matchTotal = texto.match(/TOTAL[^\d\n\r]*\$?\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{3,9})/i);
-      if (matchTotal) {
-        const cleaned = matchTotal[1].replace(/\./g, "");
-        const num = Number(cleaned);
-        if (!isNaN(num) && num > 0) montoEncontrado = Math.round(num);
-      }
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.lineIndex !== a.lineIndex) return b.lineIndex - a.lineIndex;
+        return b.matchIndex - a.matchIndex;
+      });
+      return candidates[0].amount;
     }
 
-    return montoEncontrado;
+    // Fallback final: cuando OCR degradó completamente la palabra TOTAL, buscar el mayor importe con símbolo de moneda
+    // excluyendo líneas de subtotal, IVA, vuelto, efectivo recibido o descuentos
+    const excludeFallbackLine = /\b(?:subtotal|sub[\s-]*total|iva|impuesto|descuento|dcto|vuelto|cambio|efectivo|rut|r\.u\.t|folio)\b/i;
+    const currencyAmounts = [];
+    for (const linea of lineas) {
+      if (!linea || excludeFallbackLine.test(linea)) continue;
+      const found = extraerMontosDeSegmentoComprobante(linea, true);
+      currencyAmounts.push(...found);
+    }
+    if (currencyAmounts.length > 0) {
+      return Math.max(...currencyAmounts);
+    }
+
+    return null;
   }
 
   /**
-   * Infiere el nombre del comercio o proveedor a partir del texto (Spec 034 / RF-1)
-   * @param {string} texto 
+   * Infiere el nombre del comercio o proveedor a partir del texto del comprobante y catálogo propio (Spec 034 & Spec 071)
+   * @param {string} texto
+   * @param {Array} [proveedoresGuardados=[]]
    * @returns {string|null}
    */
-  function inferirProveedorComprobante(texto) {
+  function inferirProveedorComprobante(texto, proveedoresGuardados = []) {
     if (!texto || typeof texto !== "string") return null;
 
+    const normalizarTextoBusqueda = (s) => String(s || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const textoNorm = normalizarTextoBusqueda(texto);
+
+    // 1. Prioridad máxima: coincidencia con el catálogo de proveedores propios del usuario (Spec 071)
+    if (Array.isArray(proveedoresGuardados) && proveedoresGuardados.length > 0) {
+      const sortedSuppliers = proveedoresGuardados
+        .filter(s => s && typeof s.name === "string" && s.name.trim().length >= 3)
+        .map(s => ({
+          name: s.name.trim(),
+          norm: normalizarTextoBusqueda(s.name),
+          canon: canonicalizarNombreProveedor(s.name)
+        }))
+        .sort((a, b) => b.norm.length - a.norm.length);
+
+      for (const sup of sortedSuppliers) {
+        const candidates = [sup.norm, sup.canon].filter(c => c && c.length >= 3);
+        for (const needle of candidates) {
+          const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const wordRe = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+          if (wordRe.test(textoNorm)) {
+            return sup.name;
+          }
+        }
+      }
+    }
+
+    // 2. Catálogo ampliado de comercios conocidos (ordenado de más específico a más general)
     const comercios = [
-      { key: "enel", name: "Enel" },
-      { key: "cge", name: "CGE" },
+      { key: "farmacias ahumada", name: "Farmacias Ahumada" },
+      { key: "farmacias knop", name: "Farmacias Knop" },
+      { key: "express de lider", name: "Express de Líder" },
+      { key: "supermercado lider", name: "Líder" },
       { key: "aguas andinas", name: "Aguas Andinas" },
-      { key: "esval", name: "Esval" },
-      { key: "essbio", name: "Essbio" },
-      { key: "metrogas", name: "Metrogas" },
-      { key: "gasco", name: "Gasco" },
-      { key: "lipigas", name: "Lipigas" },
-      { key: "abastible", name: "Abastible" },
-      { key: "lider", name: "Líder" },
-      { key: "líder", name: "Líder" },
-      { key: "walmart", name: "Walmart Chile" },
-      { key: "jumbo", name: "Jumbo" },
       { key: "santa isabel", name: "Santa Isabel" },
-      { key: "unimarc", name: "Unimarc" },
-      { key: "tottus", name: "Tottus" },
+      { key: "mercado libre", name: "Mercado Libre" },
+      { key: "clinica alemana", name: "Clínica Alemana" },
+      { key: "clinica las condes", name: "Clínica Las Condes" },
+      { key: "autopista central", name: "Autopista Central" },
+      { key: "costanera norte", name: "Costanera Norte" },
+      { key: "vespucio norte", name: "Vespucio Norte" },
+      { key: "vespucio sur", name: "Vespucio Sur" },
+      { key: "pronto copec", name: "Pronto Copec" },
+      { key: "mayorista 10", name: "Mayorista 10" },
+      { key: "cruz verde", name: "Cruz Verde" },
+      { key: "cruz blanca", name: "Cruz Blanca" },
+      { key: "doctor simi", name: "Doctor Simi" },
+      { key: "dr. simi", name: "Doctor Simi" },
+      { key: "dr simi", name: "Doctor Simi" },
+      { key: "ok market", name: "OK Market" },
+      { key: "uber eats", name: "Uber Eats" },
+      { key: "burger king", name: "Burger King" },
+      { key: "papa john", name: "Papa John's" },
+      { key: "juan maestro", name: "Juan Maestro" },
+      { key: "uc christus", name: "UC Christus" },
+      { key: "prime video", name: "Prime Video" },
+      { key: "la polar", name: "La Polar" },
+      { key: "homecenter", name: "Sodimac" },
+      { key: "integramedica", name: "Integramédica" },
+      { key: "salcobrand", name: "Salcobrand" },
       { key: "falabella", name: "Falabella" },
-      { key: "ripley", name: "Ripley" },
-      { key: "paris", name: "Paris" },
       { key: "cencosud", name: "Cencosud" },
+      { key: "pedidosya", name: "PedidosYa" },
+      { key: "chilquinta", name: "Chilquinta" },
+      { key: "abastible", name: "Abastible" },
+      { key: "metrogas", name: "Metrogas" },
+      { key: "petrobras", name: "Petrobras" },
+      { key: "movistar", name: "Movistar" },
+      { key: "starbucks", name: "Starbucks" },
+      { key: "mcdonald", name: "McDonald's" },
+      { key: "casaideas", name: "Casaideas" },
+      { key: "aliexpress", name: "AliExpress" },
+      { key: "microsoft", name: "Microsoft" },
+      { key: "banmedica", name: "Banmédica" },
+      { key: "redsalud", name: "RedSalud" },
+      { key: "consalud", name: "Consalud" },
+      { key: "starlink", name: "Starlink" },
       { key: "sodimac", name: "Sodimac" },
-      { key: "easy", name: "Easy" },
+      { key: "unimarc", name: "Unimarc" },
+      { key: "lipigas", name: "Lipigas" },
+      { key: "walmart", name: "Walmart Chile" },
+      { key: "acuenta", name: "Acuenta" },
+      { key: "colmena", name: "Colmena" },
+      { key: "netflix", name: "Netflix" },
+      { key: "spotify", name: "Spotify" },
+      { key: "castano", name: "Castaño" },
+      { key: "domino", name: "Domino's" },
+      { key: "cabify", name: "Cabify" },
+      { key: "tottus", name: "Tottus" },
+      { key: "ripley", name: "Ripley" },
+      { key: "essbio", name: "Essbio" },
+      { key: "tricot", name: "Tricot" },
+      { key: "amazon", name: "Amazon" },
+      { key: "disney", name: "Disney+" },
+      { key: "google", name: "Google" },
+      { key: "openai", name: "OpenAI" },
+      { key: "subway", name: "Subway" },
+      { key: "doggis", name: "Doggis" },
+      { key: "aramco", name: "Aramco" },
+      { key: "lider", name: "Líder" },
+      { key: "jumbo", name: "Jumbo" },
+      { key: "paris", name: "Paris" },
       { key: "copec", name: "Copec" },
       { key: "shell", name: "Shell" },
-      { key: "petrobras", name: "Petrobras" },
-      { key: "farmacias ahumada", name: "Farmacias Ahumada" },
-      { key: "cruz verde", name: "Cruz Verde" },
-      { key: "salcobrand", name: "Salcobrand" },
-      { key: "movistar", name: "Movistar" },
       { key: "entel", name: "Entel" },
       { key: "claro", name: "Claro" },
+      { key: "gasco", name: "Gasco" },
+      { key: "esval", name: "Esval" },
+      { key: "saesa", name: "Saesa" },
+      { key: "mundo", name: "Mundo" },
+      { key: "hites", name: "Hites" },
+      { key: "rappi", name: "Rappi" },
+      { key: "apple", name: "Apple" },
+      { key: "adobe", name: "Adobe" },
+      { key: "shein", name: "Shein" },
+      { key: "enel", name: "Enel" },
+      { key: "easy", name: "Easy" },
+      { key: "uber", name: "Uber" },
+      { key: "didi", name: "DiDi" },
+      { key: "oxxo", name: "Oxxo" },
+      { key: "alvi", name: "Alvi" },
+      { key: "bupa", name: "Bupa" },
+      { key: "zara", name: "Zara" },
+      { key: "ikea", name: "Ikea" },
+      { key: "temu", name: "Temu" },
+      { key: "cge", name: "CGE" },
       { key: "wom", name: "WOM" },
       { key: "vtr", name: "VTR" },
-      { key: "uber", name: "Uber" },
-      { key: "cabify", name: "Cabify" },
-      { key: "didi", name: "DiDi" },
-      { key: "pedidosya", name: "PedidosYa" },
-      { key: "mercado libre", name: "Mercado Libre" }
+      { key: "gtd", name: "GTD" },
+      { key: "kfc", name: "KFC" }
     ];
 
-    const textoLower = texto.toLowerCase();
+    // Priorizar "Líder" si aparece junto a "Walmart" (compatibilidad Spec 034)
+    if (/(?:^|[^a-z0-9])lider(?:$|[^a-z0-9])/i.test(textoNorm)) {
+      return "Líder";
+    }
+
     for (const c of comercios) {
-      if (textoLower.includes(c.key)) {
+      const escaped = c.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = c.key.length <= 4
+        ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i")
+        : new RegExp(escaped, "i");
+      if (re.test(textoNorm)) {
         return c.name;
       }
     }
 
-    // Heurística de cabecera: líneas con S.A., SpA, Ltda
+    const limpiarNombreEmisor = (raw) => String(raw || "")
+      .replace(/r\.?u\.?t\.?\s*:?.*$/i, "")
+      .replace(/\b(?:boleta|factura)\s+electr[oó]nica.*$/i, "")
+      .replace(/^[\s\-:|*#]+|[\s\-:|*#]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
     const lineas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    for (const l of lineas.slice(0, 5)) {
-      if (/s\.?a\.?|spa|ltda|eirl/i.test(l) && !/boleta|factura|electronica/i.test(l)) {
-        return l.replace(/r\.?u\.?t\.?.*$/i, "").trim();
+    // Detener búsqueda antes del bloque de receptor/cliente (SEÑOR(ES), RECEPTOR, CLIENTE)
+    const receptorIdx = lineas.findIndex(l => /^(?:se[nñ]or(?:es|\(es\))?|receptor|cliente|comprador|facturar\s+a)\s*[:]/i.test(l));
+    const lineasEmisor = receptorIdx > 0 ? lineas.slice(0, receptorIdx) : lineas.slice(0, 14);
+
+    // 3. Rótulos explícitos de emisor / razón social
+    for (const l of lineasEmisor) {
+      const labelMatch = l.match(/^(?:raz[oó]n\s+social|nombre\s+o\s+raz[oó]n\s+social|emisor|proveedor|comercio|establecimiento)\s*[:\-]\s*(.+)$/i);
+      if (labelMatch && labelMatch[1]) {
+        const cleaned = limpiarNombreEmisor(labelMatch[1]);
+        if (cleaned.length >= 3 && /[a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,}/.test(cleaned)) {
+          return cleaned;
+        }
+      }
+    }
+
+    // 4. Heurística de cabecera: razones sociales (S.A., SpA, Ltda, EIRL, etc.) o prefijos comerciales
+    const boilerplateLine = /\b(?:boleta|factura|electr[oó]nica|nota\s+de\s+(?:cr[eé]dito|d[eé]bito)|gu[ií]a\s+de\s+despacho|s\.?i\.?i\.?|timbre|resoluci[oó]n|fecha|hora|folio|giro\s*:|direcci[oó]n\s*:|casa\s+matriz|sucursal|tel[eé]fono|fono\s*:|www\.|https?:|@|total|subtotal|iva\b|vuelto|efectivo|tarjeta|gracias|comuna\s*:|ciudad\s*:|regi[oó]n\s*:)\b/i;
+    const legalOrBrandRe = /\b(?:s\.?a\.?|spa|s\.p\.a\.?|ltda\.?|limitada|e\.?i\.?r\.?l\.?|s\.?r\.?l\.?|s\.?a\.?c\.?|inc\.?|llc|comercial|inversiones|distribuidora|importadora|servicios|sociedad|supermercado|farmacia|ferreter[ií]a|restaurante|cafeter[ií]a|panader[ií]a|cl[ií]nica|veterinaria)\b/i;
+
+    for (const l of lineasEmisor.slice(0, 14)) {
+      if (legalOrBrandRe.test(l) && !boilerplateLine.test(l)) {
+        const cleaned = limpiarNombreEmisor(l);
+        if (cleaned.length >= 3 && cleaned.length <= 80 && /[a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,}/.test(cleaned)) {
+          return cleaned;
+        }
+      }
+    }
+
+    // 5. Fallback inteligente: primera línea prominente de cabecera que no sea RUT, dirección ni boilerplate
+    const addressOrMetaRe = /^(?:r\.?u\.?t\.?|n[°ºo]\.?|av\.?|avenida|calle|pasaje|pje\.?|camino|parcela|piso|local|oficina|depto|santiago|valpara[ií]so|concepci[oó]n|chile|caja|vendedor|cajero|terminal|ticket|recibo|comprobante|copia|original)\b/i;
+    for (const l of lineasEmisor.slice(0, 8)) {
+      if (boilerplateLine.test(l) || addressOrMetaRe.test(l)) continue;
+      const cleaned = limpiarNombreEmisor(l);
+      if (cleaned.length < 4 || cleaned.length > 65) continue;
+      const letters = (cleaned.match(/[a-zA-ZáéíóúñÁÉÍÓÚÑ]/g) || []).length;
+      if (letters >= 4 && (letters / cleaned.length) >= 0.55) {
+        return cleaned;
       }
     }
 
@@ -938,19 +1217,20 @@
   }
 
   /**
-   * Consolida la extracción semántica desde el texto de un comprobante (Spec 034 / RF-1)
+   * Consolida la extracción semántica desde el texto de un comprobante (Spec 034 & Spec 071)
    * @param {string} texto 
    * @param {Array} catalogo 
+   * @param {Array} [proveedoresGuardados=[]]
    * @returns {{ fecha: string|null, monto: number|null, proveedor: string|null, tipoPago: string|null, categoria: string|null, categoriaCodigo: string|null }}
    */
-  function extraerDatosDesdeTextoComprobante(texto, catalogo) {
+  function extraerDatosDesdeTextoComprobante(texto, catalogo, proveedoresGuardados = []) {
     if (!texto || typeof texto !== "string") {
       return { fecha: null, monto: null, proveedor: null, tipoPago: null, categoria: null, categoriaCodigo: null };
     }
 
     const fecha = parsearFechaComprobante(texto);
     const monto = parsearMontoComprobante(texto);
-    const proveedor = inferirProveedorComprobante(texto);
+    const proveedor = inferirProveedorComprobante(texto, proveedoresGuardados);
     const tipoPago = inferirMedioPagoComprobante(texto);
     const catObj = inferirCategoriaComprobante(texto, proveedor, catalogo);
 
