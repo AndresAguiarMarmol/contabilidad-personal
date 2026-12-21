@@ -4428,6 +4428,657 @@
     };
   }
 
+  // ========================================================
+  // MÓDULO DE CONCILIACIÓN BANCARIA CON PDF MENSUAL (SPEC 072)
+  // ========================================================
+
+  /**
+   * Parsea el texto extraído del PDF de un estado de cuenta bancario mensual (Spec 072 / RF-1).
+   * Soporta cartolas de bancos chilenos e internacionales (fechas DD/MM/YYYY, YYYY-MM-DD, DD/MM, DD MES),
+   * detecta saldo inicial/final y distingue cargos vs abonos mediante signo, saldo corriente y palabras clave.
+   * @param {string} textoPdf
+   * @param {Object} [opciones]
+   * @param {string} [opciones.month] Mes de referencia "YYYY-MM"
+   * @param {string} [opciones.accountType] Tipo de cuenta ("bank" | "credit_card" | etc.)
+   * @returns {Object}
+   */
+  function parsearEstadoCuentaBancario(textoPdf, opciones = {}) {
+    if (!textoPdf || typeof textoPdf !== "string") {
+      return {
+        periodMonth: opciones.month || null,
+        saldoInicial: null,
+        saldoFinal: null,
+        movimientosBanco: [],
+        totalCargosBanco: 0,
+        totalAbonosBanco: 0
+      };
+    }
+
+    const lineas = textoPdf.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const nowYear = new Date().getFullYear();
+
+    // 1. Detectar período (año y mes) desde encabezado o usar opciones.month
+    let periodMonth = (opciones.month && /^\d{4}-\d{2}$/.test(opciones.month)) ? opciones.month : null;
+    let fallbackYear = periodMonth ? Number(periodMonth.slice(0, 4)) : nowYear;
+
+    if (!periodMonth) {
+      for (const l of lineas.slice(0, 20)) {
+        // Buscar "01/12/2026 AL 31/12/2026" o "PERIODO 2026-12"
+        const isoMatch = l.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])\b/);
+        if (isoMatch) {
+          periodMonth = `${isoMatch[1]}-${isoMatch[2]}`;
+          fallbackYear = Number(isoMatch[1]);
+          break;
+        }
+        const dmyMatch = l.match(/\b(?:0?[1-9]|[12]\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/);
+        if (dmyMatch) {
+          periodMonth = `${dmyMatch[2]}-${dmyMatch[1].padStart(2, "0")}`;
+          fallbackYear = Number(dmyMatch[2]);
+          break;
+        }
+        const mesTextoMatch = l.match(/\b(enero|ene|febrero|feb|marzo|mar|abril|abr|mayo|may|junio|jun|julio|jul|agosto|ago|septiembre|sept|sep|octubre|oct|noviembre|nov|diciembre|dic)\s+(?:de\s+)?(20\d{2})\b/i);
+        if (mesTextoMatch) {
+          const mKey = mesTextoMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const mm = MESES_ES[mKey];
+          if (mm) {
+            periodMonth = `${mesTextoMatch[2]}-${mm}`;
+            fallbackYear = Number(mesTextoMatch[2]);
+            break;
+          }
+        }
+      }
+    }
+
+    // 2. Detectar saldo inicial y saldo final del estado de cuenta
+    let saldoInicial = null;
+    let saldoFinal = null;
+
+    const parseSignedBalance = (segment) => {
+      const m = segment.match(/(-?)\s*(?:US\$|USD|CLP|EUR|\$|€)?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)\s*(-?)/);
+      if (!m) return null;
+      const val = parsearNumeroMonetarioComprobante(m[2]);
+      if (val === null) return null;
+      return (m[1] === "-" || m[3] === "-") ? -val : val;
+    };
+
+    for (const l of lineas) {
+      if (saldoInicial === null && /\b(?:saldo\s+(?:anterior|inicial|apertura)|beginning\s+balance|previous\s+balance)\b/i.test(l)) {
+        const after = l.replace(/^.*?\b(?:saldo\s+(?:anterior|inicial|apertura)|beginning\s+balance|previous\s+balance)\b\s*:?/i, "");
+        const val = parseSignedBalance(after);
+        if (val !== null) saldoInicial = val;
+      }
+      if (/\b(?:saldo\s+(?:final|actual|al\s+cierre|cierre|disponible|contable)|ending\s+balance|closing\s+balance)\b/i.test(l)) {
+        const after = l.replace(/^.*?\b(?:saldo\s+(?:final|actual|al\s+cierre|cierre|disponible|contable)|ending\s+balance|closing\s+balance)\b\s*:?/i, "");
+        const val = parseSignedBalance(after);
+        if (val !== null) saldoFinal = val;
+      }
+    }
+
+    // 3. Parsear líneas de movimientos bancarios
+    const skipLineRe = /^(?:fecha\b|saldo\s+(?:anterior|inicial|final|actual|disponible|contable)|total\s+(?:cargos|abonos|movimientos|general)|p[aá]gina\s+\d|periodo|per[ií]odo|cartola|estado\s+de\s+cuenta|resumen|n[°º]\s*cuenta|sucursal|ejecutivo|r\.?u\.?t)/i;
+    const incomeKeywordRe = /\b(?:abono|dep[oó]sito|transferencia\s+recibida|tef\s+recibida|sueldo|remuneraci[oó]n|devoluci[oó]n|reembolso|reversa|inter[eé]s\s+ganado|rescate|pago\s+recibido|pago\s+tarjeta\s+recibido|cr[eé]dito\s+a\s+favor|bonificaci[oó]n|ingreso|haber)\b/i;
+    const expenseKeywordRe = /\b(?:compra|cargo|giro|retiro|comisi[oó]n|mantenci[oó]n|redcompra|pos\b|pac\b|pat\b|cheque|impuesto|cuota|tef\s+a\b|transferencia\s+enviada|pago\s+autom[aá]tico|debe)\b/i;
+
+    const extractLeadingDate = (line) => {
+      // A. DD/MM/YYYY o DD-MM-YYYY o DD.MM.YYYY
+      let m = line.match(/^([0-2]?\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](20\d{2})(?:\s+|$)/);
+      if (m) {
+        return {
+          iso: `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
+          rest: line.slice(m[0].length).trim()
+        };
+      }
+      // B. YYYY-MM-DD
+      m = line.match(/^(20\d{2})[\/\-\.](0?[1-9]|1[0-2])[\/\-\.]([0-2]?\d|3[01])(?:\s+|$)/);
+      if (m) {
+        return {
+          iso: `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`,
+          rest: line.slice(m[0].length).trim()
+        };
+      }
+      // C. Fecha corta DD/MM o DD-MM
+      m = line.match(/^([0-2]?\d|3[01])[\/\-](0?[1-9]|1[0-2])(?:\s+|$)/);
+      if (m) {
+        return {
+          iso: `${fallbackYear}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
+          rest: line.slice(m[0].length).trim()
+        };
+      }
+      // D. Fecha textual corta: "07 DIC" o "07-DIC" o "07 DIC 2026"
+      m = line.match(/^([0-2]?\d|3[01])[\s\-]+(ene|enero|feb|febrero|mar|marzo|abr|abril|may|mayo|jun|junio|jul|julio|ago|agosto|sep|sept|septiembre|oct|octubre|nov|noviembre|dic|diciembre)(?:[\s\-]+(20\d{2}))?(?:\s+|$)/i);
+      if (m) {
+        const mKey = m[2].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const mm = MESES_ES[mKey];
+        if (mm) {
+          const yr = m[3] || String(fallbackYear);
+          return {
+            iso: `${yr}-${mm}-${m[1].padStart(2, "0")}`,
+            rest: line.slice(m[0].length).trim()
+          };
+        }
+      }
+      return null;
+    };
+
+    // Extraer tokens numéricos monetarios al final de la línea conservando signo explícito (+ / -)
+    const extractTrailingNumbers = (rest) => {
+      const cleanRest = rest
+        .replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-[0-9kK]\b/g, " ")
+        .replace(/(\d)\s*([.,])\s*(\d{2,3})\b/g, "$1$2$3");
+
+      const numRe = /([+-]?)\s*(?:US\$|USD|CLP|EUR|\$|€)?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)([+-]?)/g;
+      const matches = [];
+      let m;
+      while ((m = numRe.exec(cleanRest)) !== null) {
+        const rawDigits = m[2];
+        // Ignorar un 0 solitario solo como indicador de columna vacía pero registrarlo para saber si había 3 columnas
+        const isZero = /^0+(?:[.,]0+)?$/.test(rawDigits);
+        const parsed = isZero ? 0 : parsearNumeroMonetarioComprobante(rawDigits);
+        if (parsed === null && !isZero) continue;
+        // Descartar números de sucursal/documento cortos al comienzo de la descripción si luego hay otros montos
+        const sign = (m[1] === "-" || m[3] === "-") ? "-" : ((m[1] === "+" || m[3] === "+") ? "+" : null);
+        matches.push({
+          value: parsed,
+          isZero,
+          sign,
+          index: m.index,
+          raw: m[0]
+        });
+      }
+      return { cleanRest, matches };
+    };
+
+    const movimientosBanco = [];
+    let runningBalance = saldoInicial;
+
+    for (let i = 0; i < lineas.length; i++) {
+      const l = lineas[i];
+      if (skipLineRe.test(l)) continue;
+
+      const dateInfo = extractLeadingDate(l);
+      if (!dateInfo || !dateInfo.rest) continue;
+
+      const { cleanRest, matches } = extractTrailingNumbers(dateInfo.rest);
+      // Quedarse con los tokens monetarios del bloque derecho (al menos 1 no-cero)
+      const nonZeroMatches = matches.filter(x => !x.isZero && x.value > 0);
+      if (nonZeroMatches.length === 0) continue;
+
+      // Analizar las últimas columnas numéricas de la línea
+      const tail = matches.slice(-3);
+      let amount = null;
+      let explicitSign = null;
+      let balanceAfter = null;
+      let firstMoneyIndex = tail[0].index;
+
+      if (tail.length >= 3 && (tail[0].isZero || tail[1].isZero) && !(tail[0].isZero && tail[1].isZero)) {
+        // Patrón clásico 3 columnas: CARGO | ABONO | SALDO (con 0 en la columna vacía)
+        const cargoTok = tail[0];
+        const abonoTok = tail[1];
+        const saldoTok = tail[2];
+        balanceAfter = saldoTok.sign === "-" ? -saldoTok.value : saldoTok.value;
+        if (!cargoTok.isZero) {
+          amount = cargoTok.value;
+          explicitSign = "-";
+        } else {
+          amount = abonoTok.value;
+          explicitSign = "+";
+        }
+        firstMoneyIndex = cargoTok.index;
+      } else if (matches.length >= 2) {
+        // Verificar si los últimos 2 números corresponden a [MONTO, SALDO]
+        const prevTok = matches[matches.length - 2];
+        const lastTok = matches[matches.length - 1];
+        const candAmount = prevTok.value;
+        const candBalance = lastTok.sign === "-" ? -lastTok.value : lastTok.value;
+
+        let isAmountAndBalance = false;
+        if (runningBalance !== null && !prevTok.isZero) {
+          if (Math.abs((runningBalance - candAmount) - candBalance) <= 1.5 ||
+              Math.abs((runningBalance + candAmount) - candBalance) <= 1.5) {
+            isAmountAndBalance = true;
+          }
+        } else if (runningBalance === null && !prevTok.isZero && candBalance > candAmount && !lastTok.sign && !prevTok.sign) {
+          isAmountAndBalance = true;
+        }
+
+        if (isAmountAndBalance) {
+          amount = candAmount;
+          explicitSign = prevTok.sign;
+          balanceAfter = candBalance;
+          firstMoneyIndex = prevTok.index;
+        } else {
+          // Solo un importe relevante al final (el número anterior era parte de la descripción, ej. "N° 1234" o "LOCAL 10")
+          const target = nonZeroMatches[nonZeroMatches.length - 1];
+          amount = target.value;
+          explicitSign = target.sign;
+          firstMoneyIndex = target.index;
+        }
+      } else {
+        const target = nonZeroMatches[nonZeroMatches.length - 1];
+        amount = target.value;
+        explicitSign = target.sign;
+        firstMoneyIndex = target.index;
+      }
+
+      if (!amount || amount <= 0) continue;
+
+      let description = cleanRest.slice(0, firstMoneyIndex).replace(/[\s\-:|]+$/g, "").trim();
+      if (!description) {
+        description = dateInfo.rest.replace(/[0-9.,$+\-]+/g, " ").replace(/\s+/g, " ").trim() || "Movimiento bancario";
+      }
+
+      // Determinar Cargo ("expense") vs Abono ("income")
+      let type = "expense";
+      if (explicitSign === "-") {
+        type = "expense";
+      } else if (explicitSign === "+") {
+        type = "income";
+      } else if (runningBalance !== null && balanceAfter !== null) {
+        const diffSub = Math.abs((runningBalance - amount) - balanceAfter);
+        const diffAdd = Math.abs((runningBalance + amount) - balanceAfter);
+        if (diffAdd < diffSub && diffAdd <= 1.5) {
+          type = "income";
+        } else if (diffSub <= 1.5) {
+          type = "expense";
+        } else {
+          type = incomeKeywordRe.test(description) && !expenseKeywordRe.test(description) ? "income" : "expense";
+        }
+      } else {
+        type = incomeKeywordRe.test(description) ? "income" : "expense";
+      }
+
+      if (balanceAfter !== null) {
+        runningBalance = balanceAfter;
+      } else if (runningBalance !== null) {
+        runningBalance = type === "income" ? (runningBalance + amount) : (runningBalance - amount);
+      }
+
+      movimientosBanco.push({
+        id: `BANK-${movimientosBanco.length + 1}`,
+        date: dateInfo.iso,
+        description,
+        amount: normalizarMontoMoneda(amount),
+        type,
+        balanceAfter,
+        rawLine: l
+      });
+    }
+
+    // Si aún no teníamos periodMonth, inferir del mes mayoritario de los movimientos encontrados
+    if (!periodMonth && movimientosBanco.length > 0) {
+      const monthCounts = {};
+      movimientosBanco.forEach(m => {
+        const ym = m.date.slice(0, 7);
+        monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+      });
+      periodMonth = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    let totalCargosBanco = 0;
+    let totalAbonosBanco = 0;
+    movimientosBanco.forEach(m => {
+      if (m.type === "income") totalAbonosBanco += m.amount;
+      else totalCargosBanco += m.amount;
+    });
+
+    return {
+      periodMonth: periodMonth || null,
+      saldoInicial,
+      saldoFinal,
+      movimientosBanco,
+      totalCargosBanco: normalizarMontoMoneda(totalCargosBanco),
+      totalAbonosBanco: normalizarMontoMoneda(totalAbonosBanco)
+    };
+  }
+
+  /**
+   * Concilia 1 a 1 los movimientos del PDF bancario contra los movimientos registrados en la app para una cuenta y mes (Spec 072 / RF-2).
+   * @param {Object} params
+   * @returns {Object} Resultado completo con conciliados, soloEnBanco, soloEnApp y resumen
+   */
+  function conciliarMovimientosBancarios(params = {}) {
+    const {
+      account = null,
+      month = null,
+      bankMovements = [],
+      appTransactions = [],
+      saldoFinalBanco = null,
+      toleranceDays = 3,
+      amountTolerance = 0.01
+    } = params;
+
+    const accountId = account ? account.id : null;
+    const targetMonth = (month && /^\d{4}-\d{2}$/.test(month)) ? month : null;
+    const maxDayLag = Math.max(0, Number(toleranceDays) || 0);
+    const amtTol = Math.max(0.00000001, Number(amountTolerance) || 0.01);
+
+    const toDayMs = (isoStr) => {
+      const m = String(isoStr || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    };
+
+    const tokenize = (str) => new Set(
+      String(str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter(w => w.length >= 3)
+    );
+
+    const textSimilarity = (a, b) => {
+      const setA = tokenize(a);
+      const setB = tokenize(b);
+      if (setA.size === 0 || setB.size === 0) return 0;
+      let shared = 0;
+      setA.forEach(w => { if (setB.has(w)) shared++; });
+      return shared / Math.max(setA.size, setB.size);
+    };
+
+    // Normalizar movimientos de la app que impactan esta cuenta específica
+    const appEntriesAll = [];
+    (Array.isArray(appTransactions) ? appTransactions : []).forEach(tx => {
+      if (!tx || typeof tx !== "object" || !accountId) return;
+      const dateStr = String(tx.date || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+
+      if (tx.isSplit && Array.isArray(tx.splitLines)) {
+        if (tx.accountId === accountId) {
+          appEntriesAll.push({
+            id: tx.id,
+            date: dateStr,
+            amount: normalizarMontoMoneda(tx.amount),
+            direction: tx.type === "income" ? "income" : "expense",
+            description: tx.description || "Movimiento Split",
+            supplier: tx.supplier || "",
+            category: tx.category || "Varios (Split)",
+            txRef: tx
+          });
+        } else {
+          tx.splitLines.forEach((line, idx) => {
+            if (line && line.targetAccountId === accountId) {
+              appEntriesAll.push({
+                id: `${tx.id}#${idx + 1}`,
+                txId: tx.id,
+                date: dateStr,
+                amount: normalizarMontoMoneda(line.amount),
+                direction: "income",
+                description: line.description || tx.description || "Partida Split",
+                supplier: tx.supplier || "",
+                category: line.category || tx.category || "",
+                txRef: tx
+              });
+            }
+          });
+        }
+      } else if (tx.type === "expense" && tx.accountId === accountId) {
+        appEntriesAll.push({
+          id: tx.id,
+          date: dateStr,
+          amount: normalizarMontoMoneda(tx.amount),
+          direction: "expense",
+          description: tx.description || "",
+          supplier: tx.supplier || "",
+          category: tx.category || "",
+          txRef: tx
+        });
+      } else if (tx.type === "income" && tx.accountId === accountId) {
+        appEntriesAll.push({
+          id: tx.id,
+          date: dateStr,
+          amount: normalizarMontoMoneda(tx.amount),
+          direction: "income",
+          description: tx.description || "",
+          supplier: tx.supplier || "",
+          category: tx.category || "",
+          txRef: tx
+        });
+      } else if (tx.type === "transfer") {
+        if (tx.accountId === accountId) {
+          appEntriesAll.push({
+            id: tx.id,
+            date: dateStr,
+            amount: normalizarMontoMoneda(tx.amount),
+            direction: "expense",
+            description: tx.description || "Transferencia enviada",
+            supplier: tx.supplier || "",
+            category: tx.category || "Transferencia",
+            txRef: tx
+          });
+        } else if (tx.toAccountId === accountId) {
+          const credited = (tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount)))
+            ? Number(tx.toAmount)
+            : Number(tx.amount);
+          appEntriesAll.push({
+            id: tx.id,
+            date: dateStr,
+            amount: normalizarMontoMoneda(credited),
+            direction: "income",
+            description: tx.description || "Transferencia recibida",
+            supplier: tx.supplier || "",
+            category: tx.category || "Transferencia",
+            txRef: tx
+          });
+        }
+      }
+    });
+
+    // Filtrar al mes seleccionado (con ventana de bordes ±maxDayLag para cruces de fin de mes)
+    let monthStartMs = null;
+    let monthEndMs = null;
+    if (targetMonth) {
+      const [yr, mo] = targetMonth.split("-").map(Number);
+      monthStartMs = Date.UTC(yr, mo - 1, 1);
+      monthEndMs = Date.UTC(yr, mo, 0);
+    }
+
+    const bankList = (Array.isArray(bankMovements) ? bankMovements : []).filter(m => {
+      if (!m || !m.date || !(Number(m.amount) > 0)) return false;
+      if (!targetMonth) return true;
+      return String(m.date).slice(0, 7) === targetMonth;
+    });
+
+    const appEntriesInWindow = appEntriesAll.filter(e => {
+      if (!targetMonth) return true;
+      const ms = toDayMs(e.date);
+      if (ms === null) return false;
+      const lagMs = maxDayLag * 86400000;
+      return ms >= (monthStartMs - lagMs) && ms <= (monthEndMs + lagMs);
+    });
+
+    const usedAppIds = new Set();
+    const matchedBankIds = new Set();
+    const conciliados = [];
+
+    const findBestAppMatch = (bankMov, exactDateOnly) => {
+      const bankMs = toDayMs(bankMov.date);
+      if (bankMs === null) return null;
+
+      let best = null;
+      for (const appEntry of appEntriesInWindow) {
+        if (usedAppIds.has(appEntry.id)) continue;
+        if (appEntry.direction !== bankMov.type) continue;
+        if (Math.abs(appEntry.amount - bankMov.amount) > amtTol) continue;
+
+        const appMs = toDayMs(appEntry.date);
+        if (appMs === null) continue;
+        const dayDiff = Math.round(Math.abs(bankMs - appMs) / 86400000);
+
+        if (exactDateOnly && dayDiff !== 0) continue;
+        if (!exactDateOnly && (dayDiff === 0 || dayDiff > maxDayLag)) continue;
+
+        const sim = textSimilarity(bankMov.description, `${appEntry.description} ${appEntry.supplier}`);
+        const score = (100 - dayDiff * 10) + sim * 20;
+
+        if (!best || score > best.score) {
+          best = { appEntry, dayDiff, similarity: Number(sim.toFixed(2)), score };
+        }
+      }
+      return best;
+    };
+
+    // Pasada 1: Coincidencias exactas (mismo día + mismo monto + mismo sentido)
+    bankList.forEach(bankMov => {
+      const hit = findBestAppMatch(bankMov, true);
+      if (hit) {
+        usedAppIds.add(hit.appEntry.id);
+        matchedBankIds.add(bankMov.id);
+        conciliados.push({
+          bankMovement: bankMov,
+          appTransaction: hit.appEntry,
+          dayDiff: 0,
+          matchType: "exact",
+          similarity: hit.similarity
+        });
+      }
+    });
+
+    // Pasada 2: Coincidencias por tolerancia de fecha bancaria (±1 a ±toleranceDays)
+    if (maxDayLag > 0) {
+      bankList.forEach(bankMov => {
+        if (matchedBankIds.has(bankMov.id)) return;
+        const hit = findBestAppMatch(bankMov, false);
+        if (hit) {
+          usedAppIds.add(hit.appEntry.id);
+          matchedBankIds.add(bankMov.id);
+          conciliados.push({
+            bankMovement: bankMov,
+            appTransaction: hit.appEntry,
+            dayDiff: hit.dayDiff,
+            matchType: "date_tolerance",
+            similarity: hit.similarity
+          });
+        }
+      });
+    }
+
+    const soloEnBanco = bankList.filter(b => !matchedBankIds.has(b.id));
+    // Solo en App: únicamente movimientos estrictamente dentro del targetMonth que no fueron conciliados
+    const soloEnApp = appEntriesInWindow.filter(e => {
+      if (usedAppIds.has(e.id)) return false;
+      if (targetMonth && e.date.slice(0, 7) !== targetMonth) return false;
+      return true;
+    });
+
+    let totalCargosBanco = 0, totalAbonosBanco = 0;
+    bankList.forEach(m => { if (m.type === "income") totalAbonosBanco += m.amount; else totalCargosBanco += m.amount; });
+
+    const appStrictMonth = appEntriesAll.filter(e => !targetMonth || e.date.slice(0, 7) === targetMonth);
+    let totalCargosApp = 0, totalAbonosApp = 0;
+    appStrictMonth.forEach(e => { if (e.direction === "income") totalAbonosApp += e.amount; else totalCargosApp += e.amount; });
+
+    const netoBanco = normalizarMontoMoneda(totalAbonosBanco - totalCargosBanco);
+    const netoApp = normalizarMontoMoneda(totalAbonosApp - totalCargosApp);
+    const diferenciaNeta = normalizarMontoMoneda(netoBanco - netoApp);
+
+    const porcentajeConciliacion = bankList.length > 0
+      ? Math.round((conciliados.length / bankList.length) * 100)
+      : (soloEnApp.length === 0 ? 100 : 0);
+
+    const diferenciaSaldoFinal = (saldoFinalBanco !== null && saldoFinalBanco !== undefined && account)
+      ? normalizarMontoMoneda(Number(saldoFinalBanco) - Number(account.currentBalance || 0))
+      : null;
+
+    const estadoConciliacion = (soloEnBanco.length === 0 && soloEnApp.length === 0 && bankList.length > 0)
+      ? "conciliada"
+      : "con_diferencias";
+
+    return {
+      conciliados,
+      soloEnBanco,
+      soloEnApp,
+      resumen: {
+        totalBanco: bankList.length,
+        totalApp: appStrictMonth.length,
+        cantidadConciliados: conciliados.length,
+        cantidadSoloEnBanco: soloEnBanco.length,
+        cantidadSoloEnApp: soloEnApp.length,
+        porcentajeConciliacion,
+        totalCargosBanco: normalizarMontoMoneda(totalCargosBanco),
+        totalAbonosBanco: normalizarMontoMoneda(totalAbonosBanco),
+        netoBanco,
+        totalCargosApp: normalizarMontoMoneda(totalCargosApp),
+        totalAbonosApp: normalizarMontoMoneda(totalAbonosApp),
+        netoApp,
+        diferenciaNeta,
+        saldoFinalBanco: saldoFinalBanco !== null && saldoFinalBanco !== undefined ? Number(saldoFinalBanco) : null,
+        saldoAppActual: account ? normalizarMontoMoneda(account.currentBalance || 0) : null,
+        diferenciaSaldoFinal,
+        estadoConciliacion
+      }
+    };
+  }
+
+  /**
+   * Exporta el resultado de conciliación bancaria en formato CSV listo para Excel (Spec 072 / RF-3).
+   * @param {Object} resultado
+   * @param {Object} [account]
+   * @param {string} [month]
+   * @returns {string}
+   */
+  function exportarConciliacionCSV(resultado, account = {}, month = "") {
+    const esc = (v) => `"${String(v === undefined || v === null ? "" : v).replace(/"/g, '""')}"`;
+    const rows = [
+      ["Cuenta", account?.name || "", "Moneda", account?.currency || "", "Periodo", month || ""].map(esc).join(","),
+      ["Estado", "Fecha Banco", "Fecha App", "Tipo", "Descripción Banco", "Descripción App", "Monto", "Observación"].map(esc).join(",")
+    ];
+
+    (resultado?.conciliados || []).forEach(c => {
+      const b = c.bankMovement || {};
+      const a = c.appTransaction || {};
+      const obs = c.matchType === "exact" ? "Coincidencia exacta" : `Desfase bancario (${c.dayDiff}d)`;
+      rows.push([
+        "CONCILIADO",
+        b.date || "",
+        a.date || "",
+        b.type === "income" ? "Abono" : "Cargo",
+        b.description || "",
+        a.description || "",
+        b.amount ?? "",
+        obs
+      ].map(esc).join(","));
+    });
+
+    (resultado?.soloEnBanco || []).forEach(b => {
+      rows.push([
+        "SOLO EN BANCO",
+        b.date || "",
+        "",
+        b.type === "income" ? "Abono" : "Cargo",
+        b.description || "",
+        "",
+        b.amount ?? "",
+        "Faltante en la aplicación"
+      ].map(esc).join(","));
+    });
+
+    (resultado?.soloEnApp || []).forEach(a => {
+      rows.push([
+        "SOLO EN APP",
+        "",
+        a.date || "",
+        a.direction === "income" ? "Abono" : "Cargo",
+        "",
+        a.description || "",
+        a.amount ?? "",
+        "Sin respaldo en el PDF del banco"
+      ].map(esc).join(","));
+    });
+
+    if (resultado?.resumen) {
+      rows.push("");
+      rows.push([
+        "RESUMEN",
+        `Conciliación: ${resultado.resumen.porcentajeConciliacion ?? 0}%`,
+        `Diferencia Neta: ${resultado.resumen.diferenciaNeta ?? 0}`
+      ].map(esc).join(","));
+    }
+
+    return "\uFEFF" + rows.join("\r\n");
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -4501,6 +5152,9 @@
     generarBalanceGeneral,
     generarEstadoResultados,
     generarReporteCSV,
+    parsearEstadoCuentaBancario,
+    conciliarMovimientosBancarios,
+    exportarConciliacionCSV,
     validarCredencialesAuth,
     traducirErrorFirebaseAuth,
     construirPayloadAuth,

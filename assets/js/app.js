@@ -48,6 +48,17 @@
       startDate: "",
       endDate: ""
     },
+    reconciliation: {
+      accountId: "",
+      lastAccountId: "",
+      month: new Date().toISOString().slice(0, 7),
+      toleranceDays: 3,
+      pdfName: "",
+      rawText: "",
+      parsedStatement: null,
+      result: null,
+      activeTab: "all" // "all" | "conciliados" | "soloEnBanco" | "soloEnApp"
+    },
     accountsSearchTerm: "",
     authSession: null,
     authMode: "login" // "login" | "register"
@@ -953,7 +964,7 @@
   // ========================================================
   // EXTRACCIÓN DE TEXTO Y DATOS DE FACTURAS/BOLETAS (SPEC 034 & SPEC 071)
   // ========================================================
-  async function extraerTextoDesdePdf(dataUrl) {
+  async function extraerTextoDesdePdf(dataUrl, options = {}) {
     if (!dataUrl) return "";
     try {
       if (typeof window !== "undefined" && window.pdfjsLib) {
@@ -973,7 +984,8 @@
         const loadingTask = window.pdfjsLib.getDocument({ data: pdfData });
         const pdfDoc = await loadingTask.promise;
         let fullText = "";
-        const maxPages = Math.min(pdfDoc.numPages, 5);
+        const maxPagesOpt = Number(options.maxPages) > 0 ? Number(options.maxPages) : 5;
+        const maxPages = Math.min(pdfDoc.numPages, maxPagesOpt);
         for (let p = 1; p <= maxPages; p++) {
           const page = await pdfDoc.getPage(p);
           const content = await page.getTextContent();
@@ -981,19 +993,25 @@
           if (pageText) fullText += pageText + "\n";
         }
 
-        // Fallback OCR automático si el PDF es escaneado / solo imagen (Spec 071)
+        // Fallback OCR automático si el PDF es escaneado / solo imagen (Spec 071 & Spec 072)
         if (fullText.trim().length < 20 && pdfDoc.numPages >= 1 && typeof extraerTextoDesdeImagen === "function") {
           try {
-            const firstPage = await pdfDoc.getPage(1);
-            const viewport = firstPage.getViewport({ scale: 2.0 });
-            const canvas = document.createElement("canvas");
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
-            const ctx = canvas.getContext("2d");
-            await firstPage.render({ canvasContext: ctx, viewport }).promise;
-            const ocrText = await extraerTextoDesdeImagen(canvas);
-            if (ocrText && ocrText.trim().length > fullText.trim().length) {
-              fullText = ocrText;
+            const maxOcrPagesOpt = Number(options.maxOcrPages) > 0 ? Number(options.maxOcrPages) : 1;
+            const ocrLimit = Math.min(pdfDoc.numPages, maxOcrPagesOpt);
+            let ocrAccumulated = "";
+            for (let p = 1; p <= ocrLimit; p++) {
+              const page = await pdfDoc.getPage(p);
+              const viewport = page.getViewport({ scale: 2.0 });
+              const canvas = document.createElement("canvas");
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+              const ctx = canvas.getContext("2d");
+              await page.render({ canvasContext: ctx, viewport }).promise;
+              const ocrText = await extraerTextoDesdeImagen(canvas);
+              if (ocrText && ocrText.trim()) ocrAccumulated += ocrText + "\n";
+            }
+            if (ocrAccumulated.trim().length > fullText.trim().length) {
+              fullText = ocrAccumulated;
             }
           } catch (ocrPdfErr) {
             console.warn("Fallback OCR en PDF escaneado falló:", ocrPdfErr);
@@ -1113,6 +1131,10 @@
       title: "Libro de Movimientos",
       subtitle: "Historial completo de ingresos, gastos personales y transferencias"
     },
+    reconciliation: {
+      title: "Conciliación Bancaria",
+      subtitle: "Cruza el estado de cuenta mensual en PDF de tu banco contra tus movimientos registrados en ContaPro"
+    },
     budgets: {
       title: "Presupuestos & Metas de Ahorro",
       subtitle: "Semáforos de límites mensuales y avance hacia tus objetivos financieros"
@@ -1155,7 +1177,7 @@
     }
     if (subEl) subEl.textContent = VIEW_METADATA[viewName].subtitle;
 
-    const views = ["dashboard", "accounts", "chart-of-accounts", "account-detail", "transactions", "budgets", "reports", "settings", "currencies", "suppliers", "cloud-db"];
+    const views = ["dashboard", "accounts", "chart-of-accounts", "account-detail", "transactions", "reconciliation", "budgets", "reports", "settings", "currencies", "suppliers", "cloud-db"];
     views.forEach((v) => {
       const el = document.getElementById(`view-${v}`);
       if (el) {
@@ -1766,6 +1788,10 @@
             <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-600"></i>
             <span>Eliminar Cuenta</span>
           </button>
+          <button type="button" id="btn-account-screen-reconcile" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all shadow-sm active:scale-95" title="Conciliar ${escapeHtml(account.name)} con PDF bancario">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+            <span>Conciliar PDF</span>
+          </button>
           <button type="button" id="btn-account-screen-new-tx" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all active:scale-95">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nuevo Movimiento en esta Cuenta</span>
@@ -1943,6 +1969,23 @@
     };
     setupNewTxBtn("btn-account-screen-new-tx");
     setupNewTxBtn("btn-screen-empty-tx");
+
+    // Acceso directo a Conciliación Bancaria preseleccionando esta cuenta (Spec 072)
+    document.getElementById("btn-account-screen-reconcile")?.addEventListener("click", () => {
+      state.reconciliation.accountId = account.id;
+      if (!state.reconciliation.month) {
+        state.reconciliation.month = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+          ? Calculations.obtenerFechaLocalISO().slice(0, 7)
+          : new Date().toISOString().slice(0, 7);
+      }
+      if (state.reconciliation.parsedStatement && state.reconciliation.lastAccountId && state.reconciliation.lastAccountId !== account.id) {
+        state.reconciliation.parsedStatement = null;
+        state.reconciliation.result = null;
+        state.reconciliation.pdfName = "";
+        state.reconciliation.rawText = "";
+      }
+      switchView("reconciliation");
+    });
 
     // Vincular botones para ver PDF de factura/boleta (Spec 047)
     const containerEl = document.getElementById("view-account-detail");
@@ -7161,6 +7204,745 @@
   }
 
   // ========================================================
+  // MÓDULO DE CONCILIACIÓN BANCARIA CON PDF (SPEC 072)
+  // ========================================================
+  function resolverDatosSugeridosDesdeBanco(bankMov, account) {
+    const desc = (bankMov?.description || "").trim();
+    const type = bankMov?.type === "income" ? "income" : "expense";
+    const catalog = getPlanCatalog();
+    let supplier = "";
+    let matchedSavedSupplier = null;
+    let categoryCode = null;
+    let categoryName = type === "income" ? "Otros Ingresos" : "Gastos Generales";
+    let paymentMethod = account?.type === "credit" ? "Tarjeta de Crédito" : "Transferencia";
+
+    if (Calculations && typeof Calculations.extraerDatosDesdeTextoComprobante === "function") {
+      const datos = Calculations.extraerDatosDesdeTextoComprobante(desc, catalog, state.suppliers);
+      if (datos.proveedor) {
+        supplier = datos.proveedor;
+        if (typeof Calculations.buscarProveedorPorNombre === "function") {
+          matchedSavedSupplier = Calculations.buscarProveedorPorNombre(state.suppliers, datos.proveedor);
+        }
+        if (matchedSavedSupplier && matchedSavedSupplier.name) {
+          supplier = matchedSavedSupplier.name;
+        }
+      }
+      if (datos.tipoPago) paymentMethod = datos.tipoPago;
+      if (datos.categoriaCodigo) categoryCode = datos.categoriaCodigo;
+      if (datos.categoria) categoryName = datos.categoria;
+    }
+
+    if (matchedSavedSupplier) {
+      if (matchedSavedSupplier.categoryCode) categoryCode = matchedSavedSupplier.categoryCode;
+      if (matchedSavedSupplier.category) categoryName = matchedSavedSupplier.category;
+      if (matchedSavedSupplier.paymentMethod) paymentMethod = matchedSavedSupplier.paymentMethod;
+    }
+
+    // Asegurar que la categoría/cuenta contable corresponda al tipo (Ingreso clase 4 vs Gasto clase 5)
+    const cats = getCategoriesForType(type);
+    const matchedCat = cats.find(c =>
+      (categoryCode && c.code === categoryCode) ||
+      (categoryName && c.name && c.name.toLowerCase() === categoryName.toLowerCase())
+    );
+    if (matchedCat) {
+      categoryCode = matchedCat.code || null;
+      categoryName = matchedCat.name;
+    } else if (cats.length > 0) {
+      const fallbackCat = cats.find(c => /otros|general|vario/i.test(c.name || "")) || cats[0];
+      categoryCode = fallbackCat.code || null;
+      categoryName = fallbackCat.name;
+    }
+
+    return {
+      type,
+      supplier,
+      categoryCode,
+      categoryName,
+      paymentMethod,
+      description: desc || (supplier ? `Movimiento ${supplier}` : "Movimiento cartola bancaria")
+    };
+  }
+
+  function registrarMovimientosDesdeBanco(bankMovs, { notify = true } = {}) {
+    const list = Array.isArray(bankMovs) ? bankMovs : (bankMovs ? [bankMovs] : []);
+    if (list.length === 0) return 0;
+
+    const account = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+    if (!account) {
+      showToast("Selecciona una cuenta válida antes de registrar movimientos.", "error");
+      return 0;
+    }
+
+    let importedCount = 0;
+    const baseTs = Date.now();
+
+    list.forEach((bankMov, idx) => {
+      if (!bankMov || !(Number(bankMov.amount) > 0)) return;
+      const sugeridos = resolverDatosSugeridosDesdeBanco(bankMov, account);
+      const rawDate = bankMov.date || `${state.reconciliation.month || new Date().toISOString().slice(0, 7)}-01`;
+      const normalizedDate = (Calculations && typeof Calculations.normalizarFechaContable === "function")
+        ? Calculations.normalizarFechaContable(rawDate)
+        : rawDate;
+      const amountVal = (Calculations && typeof Calculations.normalizarMontoMoneda === "function")
+        ? Calculations.normalizarMontoMoneda(bankMov.amount, account.currency, state.currencies)
+        : Number(bankMov.amount);
+
+      const tx = {
+        id: `TX-${baseTs + idx}-${Math.floor(Math.random() * 1000)}`,
+        date: normalizedDate,
+        type: sugeridos.type,
+        amount: amountVal,
+        description: sugeridos.description,
+        supplier: sugeridos.supplier,
+        accountId: account.id,
+        category: sugeridos.categoryName,
+        categoryCode: sugeridos.categoryCode,
+        paymentMethod: sugeridos.paymentMethod,
+        reconciledFromPdf: true,
+        updatedAt: new Date().toISOString()
+      };
+
+      state.transactions.unshift(tx);
+      importedCount++;
+    });
+
+    if (importedCount > 0) {
+      if (Calculations && Calculations.ordenarTransaccionesPorFecha) {
+        state.transactions = Calculations.ordenarTransaccionesPorFecha(state.transactions, "desc");
+      }
+      if (Calculations && Calculations.recalcularBalancesCuentas) {
+        state.accounts = Calculations.recalcularBalancesCuentas(state.accounts, state.transactions);
+      }
+      if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+      }
+      if (Storage) {
+        Storage.saveAccounts(state.accounts);
+        Storage.saveTransactions(state.transactions);
+        Storage.saveBudgets(state.budgets);
+      }
+      renderReconciliationView();
+      triggerAutoSync({ notify: false });
+      if (notify) {
+        showToast(
+          importedCount === 1
+            ? "Movimiento importado desde la cartola y conciliado."
+            : `${importedCount} movimientos importados y conciliados con éxito.`,
+          "success"
+        );
+      }
+    }
+    return importedCount;
+  }
+
+  function abrirModalDesdeMovimientoBanco(bankMov) {
+    const account = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+    if (!account || !bankMov) return;
+    const sugeridos = resolverDatosSugeridosDesdeBanco(bankMov, account);
+
+    openTransactionModal(sugeridos.type, null, account.id);
+
+    const amountEl = document.getElementById("tx-input-amount");
+    const dateEl = document.getElementById("tx-input-date");
+    const descEl = document.getElementById("tx-input-desc");
+    const supplierEl = document.getElementById("tx-input-supplier");
+    const methodEl = document.getElementById("tx-input-method");
+    const catEl = document.getElementById("tx-input-category");
+
+    if (amountEl) {
+      amountEl.value = (Calculations && typeof Calculations.formatearInputDecimal === "function")
+        ? Calculations.formatearInputDecimal(bankMov.amount, 8)
+        : bankMov.amount;
+    }
+    if (dateEl && bankMov.date) dateEl.value = bankMov.date.slice(0, 10);
+    if (descEl) descEl.value = sugeridos.description;
+    if (supplierEl && sugeridos.supplier) supplierEl.value = sugeridos.supplier;
+    if (methodEl && sugeridos.paymentMethod) methodEl.value = sugeridos.paymentMethod;
+    if (catEl && (sugeridos.categoryCode || sugeridos.categoryName)) {
+      const opt = Array.from(catEl.options || []).find(o =>
+        (sugeridos.categoryCode && o.value === sugeridos.categoryCode) ||
+        (sugeridos.categoryName && o.value === sugeridos.categoryName)
+      );
+      if (opt) catEl.value = opt.value;
+    }
+  }
+
+  function procesarTextoEstadoCuenta(rawText, sourceLabel = "Estado de cuenta.pdf") {
+    if (!Calculations || typeof Calculations.parsearEstadoCuentaBancario !== "function") {
+      showToast("Motor de conciliación no disponible.", "error");
+      return;
+    }
+    const account = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+    if (!account) {
+      showToast("Primero selecciona la cuenta bancaria que deseas conciliar.", "warning");
+      return;
+    }
+
+    const parsed = Calculations.parsearEstadoCuentaBancario(rawText, {
+      month: state.reconciliation.month,
+      accountType: account.type
+    });
+
+    state.reconciliation.rawText = rawText;
+    state.reconciliation.pdfName = sourceLabel;
+    state.reconciliation.parsedStatement = parsed;
+    state.reconciliation.lastAccountId = account.id;
+    state.reconciliation.activeTab = "all";
+
+    // Si el PDF detectó un mes explícito y distinto, sincronizar automáticamente el mes de conciliación
+    if (parsed.periodoDetectado && /^\d{4}-\d{2}$/.test(parsed.periodoDetectado)) {
+      state.reconciliation.month = parsed.periodoDetectado;
+    }
+
+    renderReconciliationView();
+
+    if (!parsed.movimientos || parsed.movimientos.length === 0) {
+      showToast("No se detectaron líneas de movimientos en el PDF. Si está protegido o escaneado, prueba pegar el texto manualmente.", "warning");
+    } else {
+      showToast(`Cartola procesada: ${parsed.movimientos.length} movimientos detectados (${parsed.bancoDetectado || "Banco"}).`, "success");
+    }
+  }
+
+  function renderReconciliationView() {
+    const selAccount = document.getElementById("reconcile-account-select");
+    const monthInput = document.getElementById("reconcile-month-input");
+    const tolSelect = document.getElementById("reconcile-tolerance-days");
+    const fileBadge = document.getElementById("reconcile-file-badge");
+    const fileNameEl = document.getElementById("reconcile-file-name");
+    const emptyEl = document.getElementById("reconcile-empty-state");
+    const resultsWrap = document.getElementById("reconcile-results-wrapper");
+    const metaEl = document.getElementById("reconcile-statement-meta");
+    const kpiGrid = document.getElementById("reconcile-kpi-grid");
+    const tableContainer = document.getElementById("reconcile-table-container");
+    const btnImportAll = document.getElementById("btn-reconcile-import-all");
+    const btnImportAllLabel = document.getElementById("btn-reconcile-import-all-label");
+
+    if (!selAccount) return;
+
+    // 1. Poblar selector de cuentas (priorizando bancos/tarjetas si no hay cuenta seleccionada)
+    const accounts = state.accounts || [];
+    if (!state.reconciliation.accountId || !accounts.some(a => a.id === state.reconciliation.accountId)) {
+      const preferred = accounts.find(a => a.type === "bank" || a.type === "credit") || accounts[0];
+      state.reconciliation.accountId = preferred ? preferred.id : "";
+    }
+
+    selAccount.innerHTML = accounts.length === 0
+      ? `<option value="">Sin cuentas registradas</option>`
+      : accounts.map(acc => {
+        const sel = acc.id === state.reconciliation.accountId ? "selected" : "";
+        return `<option value="${acc.id}" ${sel}>${escapeHtml(acc.name)} (${escapeHtml(acc.currency || getActiveBaseCurrencyCode())} · ${formatMoney(acc.currentBalance, acc.currency)})</option>`;
+      }).join("");
+
+    if (!state.reconciliation.month) {
+      state.reconciliation.month = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+        ? Calculations.obtenerFechaLocalISO().slice(0, 7)
+        : new Date().toISOString().slice(0, 7);
+    }
+    if (monthInput) monthInput.value = state.reconciliation.month;
+    if (tolSelect) tolSelect.value = String(state.reconciliation.toleranceDays ?? 3);
+
+    if (state.reconciliation.pdfName && fileBadge && fileNameEl) {
+      fileNameEl.textContent = state.reconciliation.pdfName;
+      fileBadge.classList.remove("hidden");
+    } else if (fileBadge) {
+      fileBadge.classList.add("hidden");
+    }
+
+    const parsed = state.reconciliation.parsedStatement;
+    const account = accounts.find(a => a.id === state.reconciliation.accountId);
+
+    if (!parsed || !account) {
+      emptyEl?.classList.remove("hidden");
+      resultsWrap?.classList.add("hidden");
+      safeRenderIcons();
+      return;
+    }
+
+    // 2. Ejecutar motor de conciliación en tiempo real contra state.transactions
+    const result = Calculations.conciliarMovimientosBancarios(
+      parsed.movimientos || [],
+      state.transactions || [],
+      {
+        accountId: account.id,
+        month: state.reconciliation.month,
+        toleranceDays: Number(state.reconciliation.toleranceDays ?? 3)
+      }
+    );
+    state.reconciliation.result = result;
+
+    emptyEl?.classList.add("hidden");
+    resultsWrap?.classList.remove("hidden");
+
+    const cur = account.currency || getActiveBaseCurrencyCode();
+    const res = result.resumen;
+
+    // 3. Banner de metadatos del estado de cuenta
+    if (metaEl) {
+      const saldoIniTxt = parsed.saldoInicial !== null && parsed.saldoInicial !== undefined
+        ? formatMoney(parsed.saldoInicial, cur)
+        : "No detectado";
+      const saldoFinTxt = parsed.saldoFinal !== null && parsed.saldoFinal !== undefined
+        ? formatMoney(parsed.saldoFinal, cur)
+        : "No detectado";
+      metaEl.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span class="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+            <i data-lucide="landmark" class="w-4 h-4 text-indigo-500"></i>
+            <span>${escapeHtml(parsed.bancoDetectado || "Estado de Cuenta Bancario")}</span>
+          </span>
+          <span class="text-slate-500 dark:text-slate-400">Cuenta: <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(account.name)}</strong></span>
+          <span class="text-slate-500 dark:text-slate-400">Período: <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(state.reconciliation.month)}</strong></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+          <span class="text-slate-500 dark:text-slate-400">Saldo Inicial PDF: <strong class="font-mono text-slate-800 dark:text-slate-200">${saldoIniTxt}</strong></span>
+          <span class="text-slate-500 dark:text-slate-400">Saldo Final PDF: <strong class="font-mono text-emerald-600 dark:text-emerald-400">${saldoFinTxt}</strong></span>
+          <span class="text-slate-500 dark:text-slate-400">Saldo Actual App: <strong class="font-mono text-slate-800 dark:text-slate-200">${formatMoney(account.currentBalance, cur)}</strong></span>
+        </div>
+      `;
+    }
+
+    // 4. Tarjetas KPI
+    if (kpiGrid) {
+      const pct = res.porcentajeConciliacion || 0;
+      const isFullyReconciled = res.totalBanco > 0 && res.cantidadSoloEnBanco === 0 && res.cantidadSoloEnApp === 0;
+      const sumSoloBanco = result.soloEnBanco.reduce((s, m) => s + Number(m.amount || 0), 0);
+      const sumSoloApp = result.soloEnApp.reduce((s, t) => s + Number(t.effectiveAmount ?? t.amount ?? 0), 0);
+      const diffAbs = Math.abs(res.diferenciaNeta || 0);
+
+      kpiGrid.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Avance Conciliación</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pct >= 100 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"}">${pct}%</span>
+          </div>
+          <p class="text-xl font-extrabold text-slate-900 dark:text-white mt-1.5">${res.cantidadConciliados} <span class="text-xs font-medium text-slate-400">/ ${res.totalBanco} del banco</span></p>
+          <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-2.5 overflow-hidden">
+            <div class="h-full rounded-full ${pct >= 100 ? "bg-emerald-500" : "bg-indigo-500"} transition-all" style="width: ${Math.min(100, pct)}%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border ${res.cantidadSoloEnBanco > 0 ? "border-amber-200 dark:border-amber-900/60" : "border-slate-200 dark:border-slate-800"} shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Solo en Banco</span>
+            <i data-lucide="alert-circle" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <p class="text-xl font-extrabold text-slate-900 dark:text-white mt-1.5">${res.cantidadSoloEnBanco} <span class="text-xs font-medium text-slate-400">faltantes</span></p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Suma: <strong class="font-mono text-amber-700 dark:text-amber-300">${formatMoney(sumSoloBanco, cur)}</strong></p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border ${res.cantidadSoloEnApp > 0 ? "border-blue-200 dark:border-blue-900/60" : "border-slate-200 dark:border-slate-800"} shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Solo en ContaPro</span>
+            <i data-lucide="file-question" class="w-4 h-4 text-blue-500"></i>
+          </div>
+          <p class="text-xl font-extrabold text-slate-900 dark:text-white mt-1.5">${res.cantidadSoloEnApp} <span class="text-xs font-medium text-slate-400">sin cruce</span></p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Suma: <strong class="font-mono text-blue-700 dark:text-blue-300">${formatMoney(sumSoloApp, cur)}</strong></p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border ${isFullyReconciled ? "border-emerald-300 dark:border-emerald-800" : "border-slate-200 dark:border-slate-800"} shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Diferencia Neta Mes</span>
+            <i data-lucide="${diffAbs < 0.01 ? "check-circle-2" : "scale"}" class="w-4 h-4 ${diffAbs < 0.01 ? "text-emerald-500" : "text-rose-500"}"></i>
+          </div>
+          <p class="text-xl font-extrabold font-mono mt-1.5 ${diffAbs < 0.01 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}">
+            ${formatMoney(res.diferenciaNeta || 0, cur)}
+          </p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            ${diffAbs < 0.01 ? "Cuadratura exacta del período" : "Banco Neto vs App Neto"}
+          </p>
+        </div>
+      `;
+    }
+
+    // 5. Contadores de Tabs y botón de importación masiva
+    const totalRows = result.conciliados.length + result.soloEnBanco.length + result.soloEnApp.length;
+    const setCount = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = String(n); };
+    setCount("reconcile-count-all", totalRows);
+    setCount("reconcile-count-matched", result.conciliados.length);
+    setCount("reconcile-count-bank", result.soloEnBanco.length);
+    setCount("reconcile-count-app", result.soloEnApp.length);
+
+    document.querySelectorAll(".reconcile-tab-btn").forEach(btn => {
+      const tab = btn.getAttribute("data-reconcile-tab");
+      if (tab === state.reconciliation.activeTab) {
+        btn.className = "reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm";
+      } else {
+        btn.className = "reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+      }
+    });
+
+    if (btnImportAll && btnImportAllLabel) {
+      if (result.soloEnBanco.length > 0) {
+        btnImportAll.classList.remove("hidden");
+        btnImportAllLabel.textContent = `Importar ${result.soloEnBanco.length} Faltante${result.soloEnBanco.length > 1 ? "s" : ""}`;
+      } else {
+        btnImportAll.classList.add("hidden");
+      }
+    }
+
+    // 6. Construir filas visibles según tab activo
+    const rows = [];
+    const activeTab = state.reconciliation.activeTab || "all";
+
+    if (activeTab === "all" || activeTab === "soloEnBanco") {
+      result.soloEnBanco.forEach((bm, idx) => {
+        rows.push({ kind: "soloEnBanco", sortDate: bm.date || "", bankMov: bm, bankIndex: idx });
+      });
+    }
+    if (activeTab === "all" || activeTab === "soloEnApp") {
+      result.soloEnApp.forEach((tx) => {
+        rows.push({ kind: "soloEnApp", sortDate: (tx.date || "").slice(0, 10), appTx: tx });
+      });
+    }
+    if (activeTab === "all" || activeTab === "conciliados") {
+      result.conciliados.forEach((pair) => {
+        rows.push({ kind: "conciliados", sortDate: pair.bankMovement?.date || "", pair });
+      });
+    }
+
+    // Ordenar cronológicamente descendente
+    rows.sort((a, b) => String(b.sortDate).localeCompare(String(a.sortDate)));
+
+    if (!tableContainer) return;
+
+    if (rows.length === 0) {
+      tableContainer.innerHTML = `
+        <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+          <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-500 mx-auto mb-2"></i>
+          <p class="font-bold text-slate-700 dark:text-slate-200">No hay elementos en esta categoría</p>
+          <p class="mt-0.5">Prueba cambiar el filtro superior o cargar otra cartola mensual.</p>
+        </div>
+      `;
+      safeRenderIcons();
+      return;
+    }
+
+    const rowsHtml = rows.map((row) => {
+      if (row.kind === "conciliados") {
+        const bm = row.pair.bankMovement;
+        const tx = row.pair.appTransaction;
+        const isExpense = bm.type === "expense";
+        const badgeExtra = row.pair.dayDiff > 0 ? ` (±${row.pair.dayDiff}d)` : "";
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <i data-lucide="check" class="w-3 h-3"></i>
+                Conciliado${badgeExtra}
+              </span>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
+              <div>${escapeHtml(bm.date || "—")}</div>
+              ${row.pair.dayDiff > 0 ? `<div class="text-[10px] text-slate-400">App: ${escapeHtml((tx.date || "").slice(0, 10))}</div>` : ""}
+            </td>
+            <td class="px-4 py-3 text-xs">
+              <div class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(bm.description)}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                App: ${escapeHtml(tx.description || tx.supplier || "Movimiento")} ${tx.category ? `· <span class="text-emerald-600 dark:text-emerald-400">${escapeHtml(tx.category)}</span>` : ""}
+              </div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
+              ${isExpense ? "-" : "+"}${formatMoney(bm.amount, cur)}
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right">
+              <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
+                <i data-lucide="pencil" class="w-3 h-3"></i>
+                <span>Ver</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }
+
+      if (row.kind === "soloEnBanco") {
+        const bm = row.bankMov;
+        const isExpense = bm.type === "expense";
+        const movIdx = result.soloEnBanco.indexOf(bm);
+        return `
+          <tr class="bg-amber-50/40 dark:bg-amber-950/10 hover:bg-amber-50/80 dark:hover:bg-amber-950/20 transition-colors">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                Solo en Banco
+              </span>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
+              ${escapeHtml(bm.date || "—")}
+            </td>
+            <td class="px-4 py-3 text-xs">
+              <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(bm.description)}</div>
+              <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                Faltante en ContaPro · ${isExpense ? "Cargo / Gasto" : "Abono / Ingreso"}
+              </div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
+              ${isExpense ? "-" : "+"}${formatMoney(bm.amount, cur)}
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" class="btn-reconcile-quick-add inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95" data-bank-idx="${movIdx}" title="Importar automáticamente a ContaPro">
+                  <i data-lucide="plus" class="w-3 h-3"></i>
+                  <span>Registrar</span>
+                </button>
+                <button type="button" class="btn-reconcile-edit-add inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-bank-idx="${movIdx}" title="Abrir formulario completo para elegir categoría/proveedor">
+                  <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      // soloEnApp
+      const tx = row.appTx;
+      const isExpense = (tx.direction || tx.type) === "expense";
+      const amt = tx.effectiveAmount !== undefined ? tx.effectiveAmount : tx.amount;
+      return `
+        <tr class="bg-blue-50/30 dark:bg-blue-950/10 hover:bg-blue-50/60 dark:hover:bg-blue-950/20 transition-colors">
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+              <i data-lucide="file-question" class="w-3 h-3"></i>
+              Solo en App
+            </span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
+            ${escapeHtml((tx.date || "").slice(0, 10))}
+          </td>
+          <td class="px-4 py-3 text-xs">
+            <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(tx.description || tx.supplier || "Movimiento")}</div>
+            <div class="text-[11px] text-blue-600 dark:text-blue-400 mt-0.5">
+              Registrado en ContaPro sin coincidencia en el PDF ${tx.category ? `· ${escapeHtml(tx.category)}` : ""}
+            </div>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
+            ${isExpense ? "-" : "+"}${formatMoney(amt, cur)}
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-right">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Editar movimiento">
+                <i data-lucide="pencil" class="w-3 h-3"></i>
+                <span>Editar</span>
+              </button>
+              <button type="button" class="btn-reconcile-delete-app inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Eliminar posible duplicado">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tableContainer.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="px-4 py-3">Estado</th>
+              <th class="px-4 py-3">Fecha</th>
+              <th class="px-4 py-3">Detalle / Comercio</th>
+              <th class="px-4 py-3 text-right">Monto</th>
+              <th class="px-4 py-3 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    // Vincular botones de acciones en filas
+    tableContainer.querySelectorAll(".btn-reconcile-quick-add").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-bank-idx"));
+        const bankMov = state.reconciliation.result?.soloEnBanco?.[idx];
+        if (bankMov) registrarMovimientosDesdeBanco([bankMov], { notify: true });
+      });
+    });
+
+    tableContainer.querySelectorAll(".btn-reconcile-edit-add").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-bank-idx"));
+        const bankMov = state.reconciliation.result?.soloEnBanco?.[idx];
+        if (bankMov) abrirModalDesdeMovimientoBanco(bankMov);
+      });
+    });
+
+    tableContainer.querySelectorAll(".btn-reconcile-edit-app").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const txId = btn.getAttribute("data-tx-id");
+        const tx = (state.transactions || []).find(t => t.id === txId);
+        if (tx) openTransactionModal(tx.type || "expense", tx, tx.accountId);
+      });
+    });
+
+    tableContainer.querySelectorAll(".btn-reconcile-delete-app").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const txId = btn.getAttribute("data-tx-id");
+        if (txId) solicitarEliminarTransaccion(txId);
+      });
+    });
+
+    safeRenderIcons();
+  }
+
+  function initReconciliationEvents() {
+    const selAccount = document.getElementById("reconcile-account-select");
+    const monthInput = document.getElementById("reconcile-month-input");
+    const tolSelect = document.getElementById("reconcile-tolerance-days");
+    const dropzone = document.getElementById("reconcile-pdf-dropzone");
+    const fileInput = document.getElementById("reconcile-pdf-input");
+    const processingEl = document.getElementById("reconcile-processing");
+    const processingText = document.getElementById("reconcile-processing-text");
+    const pastePanel = document.getElementById("reconcile-paste-panel");
+    const pasteTextarea = document.getElementById("reconcile-paste-textarea");
+
+    selAccount?.addEventListener("change", (e) => {
+      state.reconciliation.accountId = e.target.value;
+      if (state.reconciliation.rawText) {
+        const acc = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+        state.reconciliation.parsedStatement = Calculations.parsearEstadoCuentaBancario(state.reconciliation.rawText, {
+          month: state.reconciliation.month,
+          accountType: acc?.type || "bank"
+        });
+        state.reconciliation.lastAccountId = state.reconciliation.accountId;
+      }
+      renderReconciliationView();
+    });
+
+    monthInput?.addEventListener("change", (e) => {
+      state.reconciliation.month = e.target.value;
+      if (state.reconciliation.rawText) {
+        const acc = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+        state.reconciliation.parsedStatement = Calculations.parsearEstadoCuentaBancario(state.reconciliation.rawText, {
+          month: state.reconciliation.month,
+          accountType: acc?.type || "bank"
+        });
+      }
+      renderReconciliationView();
+    });
+
+    tolSelect?.addEventListener("change", (e) => {
+      state.reconciliation.toleranceDays = Number(e.target.value);
+      renderReconciliationView();
+    });
+
+    const handlePdfFile = (file) => {
+      if (!file) return;
+      if (!/\.pdf$/i.test(file.name || "") && file.type !== "application/pdf") {
+        showToast("Por favor selecciona un archivo PDF de estado de cuenta bancario.", "warning");
+        return;
+      }
+      if (processingEl) {
+        if (processingText) processingText.textContent = `Analizando "${file.name}" (extrayendo texto de páginas)...`;
+        processingEl.classList.remove("hidden");
+      }
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const text = await extraerTextoDesdePdf(ev.target.result, { maxPages: 20, maxOcrPages: 5 });
+          if (!text || text.trim().length < 10) {
+            showToast("No se pudo leer texto del PDF (puede estar protegido con contraseña). Usa la opción 'Pegar texto de la cartola'.", "warning");
+            pastePanel?.classList.remove("hidden");
+          } else {
+            procesarTextoEstadoCuenta(text, file.name);
+          }
+        } catch (err) {
+          console.error("Error procesando PDF de conciliación:", err);
+          showToast("No se pudo procesar el PDF. Si tiene clave, pega el texto manualmente.", "error");
+        } finally {
+          processingEl?.classList.add("hidden");
+          if (fileInput) fileInput.value = "";
+        }
+      };
+      reader.onerror = () => {
+        processingEl?.classList.add("hidden");
+        showToast("Error al leer el archivo PDF seleccionado.", "error");
+      };
+      reader.readAsDataURL(file);
+    };
+
+    dropzone?.addEventListener("click", () => fileInput?.click());
+    dropzone?.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("border-emerald-500", "bg-emerald-50/50", "dark:bg-emerald-950/30");
+    });
+    dropzone?.addEventListener("dragleave", () => {
+      dropzone.classList.remove("border-emerald-500", "bg-emerald-50/50", "dark:bg-emerald-950/30");
+    });
+    dropzone?.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("border-emerald-500", "bg-emerald-50/50", "dark:bg-emerald-950/30");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handlePdfFile(file);
+    });
+
+    fileInput?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) handlePdfFile(file);
+    });
+
+    document.getElementById("btn-reconcile-paste-toggle")?.addEventListener("click", () => {
+      pastePanel?.classList.toggle("hidden");
+      if (pastePanel && !pastePanel.classList.contains("hidden")) {
+        pasteTextarea?.focus();
+      }
+    });
+
+    document.getElementById("btn-reconcile-paste-cancel")?.addEventListener("click", () => {
+      pastePanel?.classList.add("hidden");
+    });
+
+    document.getElementById("btn-reconcile-parse-text")?.addEventListener("click", () => {
+      const text = pasteTextarea?.value || "";
+      if (!text.trim()) {
+        showToast("Pega primero las líneas de tu estado de cuenta.", "warning");
+        return;
+      }
+      pastePanel?.classList.add("hidden");
+      procesarTextoEstadoCuenta(text, "Texto de cartola pegado");
+    });
+
+    document.getElementById("reconcile-tabs")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-reconcile-tab]");
+      if (!btn) return;
+      state.reconciliation.activeTab = btn.getAttribute("data-reconcile-tab") || "all";
+      renderReconciliationView();
+    });
+
+    document.getElementById("btn-reconcile-import-all")?.addEventListener("click", () => {
+      const faltantes = state.reconciliation.result?.soloEnBanco || [];
+      if (faltantes.length === 0) return;
+      registrarMovimientosDesdeBanco(faltantes, { notify: true });
+    });
+
+    document.getElementById("btn-reconcile-export-csv")?.addEventListener("click", () => {
+      const result = state.reconciliation.result;
+      const account = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
+      if (!result || !account || !Calculations || typeof Calculations.exportarConciliacionCSV !== "function") {
+        showToast("Carga primero una cartola para exportar la conciliación.", "warning");
+        return;
+      }
+      const csv = Calculations.exportarConciliacionCSV(result, account, state.reconciliation.month);
+      const safeAcc = (account.name || "cuenta").replace(/[^a-z0-9_-]+/gi, "_");
+      descargarCSVArchivo(csv, `Conciliacion_${safeAcc}_${state.reconciliation.month || "mes"}.csv`);
+      showToast("Reporte de conciliación exportado a CSV.", "success");
+    });
+
+    document.getElementById("btn-reconcile-clear")?.addEventListener("click", () => {
+      state.reconciliation.pdfName = "";
+      state.reconciliation.rawText = "";
+      state.reconciliation.parsedStatement = null;
+      state.reconciliation.result = null;
+      state.reconciliation.activeTab = "all";
+      if (pasteTextarea) pasteTextarea.value = "";
+      if (fileInput) fileInput.value = "";
+      renderReconciliationView();
+      showToast("Conciliación reiniciada.", "info");
+    });
+  }
+
+  // ========================================================
   // RENDERIZADO GENERAL Y CICLO DE VIDA
   // ========================================================
   function renderActiveView() {
@@ -7179,6 +7961,9 @@
         break;
       case "transactions":
         renderTransactions();
+        break;
+      case "reconciliation":
+        renderReconciliationView();
         break;
       case "budgets":
         renderBudgets();
@@ -7502,6 +8287,8 @@
   // FILTROS Y EVENTOS GLOBALES
   // ========================================================
   function initFiltersAndEvents() {
+    initReconciliationEvents();
+
     // Buscador de Cuentas Financieras (Spec 023)
     const accSearchInput = document.getElementById("accounts-search-input");
     accSearchInput?.addEventListener("input", (e) => {

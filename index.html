@@ -288,6 +288,16 @@
           </div>
         </button>
 
+        <button data-nav-view="reconciliation"
+          class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
+          <div class="flex items-center gap-3">
+            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+            <span data-i18n="nav.reconciliation">Conciliación Bancaria</span>
+          </div>
+          <span
+            class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">PDF</span>
+        </button>
+
         <button data-nav-view="budgets"
           class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100">
           <div class="flex items-center gap-3">
@@ -1544,6 +1554,194 @@
           <!-- Contenedor Dinámico del Informe Financiero -->
           <div id="report-content-container">
             <!-- Se inyecta dinámicamente con plantilla de hoja contable formal -->
+          </div>
+
+        </section>
+
+        <!-- ==================================================== -->
+        <!-- VISTA: CONCILIACIÓN BANCARIA CON PDF (SPEC 072)      -->
+        <!-- ==================================================== -->
+        <section id="view-reconciliation" class="hidden space-y-5">
+
+          <!-- Panel de Configuración y Carga de Cartola PDF -->
+          <div
+            class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div>
+                <label for="reconcile-account-select"
+                  class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Cuenta a Conciliar
+                </label>
+                <select id="reconcile-account-select"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <!-- Opciones dinámicas -->
+                </select>
+              </div>
+
+              <div>
+                <label for="reconcile-month-input"
+                  class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Mes del Estado de Cuenta
+                </label>
+                <input type="month" id="reconcile-month-input"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+
+              <div>
+                <label for="reconcile-tolerance-days"
+                  class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                  Tolerancia de Fecha Bancaria
+                </label>
+                <select id="reconcile-tolerance-days"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="0">Fecha exacta (0 días)</option>
+                  <option value="3" selected>Desfase bancario estándar (±3 días)</option>
+                  <option value="5">Desfase extendido (±5 días)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Zona de Carga del PDF del Banco -->
+            <div class="space-y-2.5">
+              <div id="reconcile-pdf-dropzone"
+                class="relative border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl p-5 text-center bg-slate-50/70 dark:bg-slate-800/40 transition-all cursor-pointer group">
+                <input type="file" id="reconcile-pdf-input" accept="application/pdf,.pdf" class="hidden">
+                <div class="flex flex-col items-center justify-center gap-2">
+                  <div
+                    class="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <i data-lucide="file-up" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                      Arrastra aquí el PDF del Estado de Cuenta o haz clic para seleccionarlo
+                    </p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Soporta cartolas bancarias multipágina y estados de tarjeta de crédito (PDF digital o escaneado)
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Indicador de Procesamiento -->
+              <div id="reconcile-processing"
+                class="hidden flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900 text-xs text-indigo-700 dark:text-indigo-300">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin flex-shrink-0"></i>
+                <span id="reconcile-processing-text" class="font-medium">Leyendo páginas del PDF y cruzando movimientos...</span>
+              </div>
+
+              <!-- Barra Inferior: Archivo Cargado + Opción Alternativa Pegar Texto -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div id="reconcile-file-badge"
+                  class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
+                  <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+                  <span id="reconcile-file-name" class="truncate max-w-[260px] sm:max-w-md">—</span>
+                </div>
+
+                <button type="button" id="btn-reconcile-paste-toggle"
+                  class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors ml-auto">
+                  <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                  <span>¿PDF protegido con clave? Pegar texto de la cartola manualmente</span>
+                </button>
+              </div>
+
+              <!-- Panel Opcional para Pegar Texto de Cartola -->
+              <div id="reconcile-paste-panel"
+                class="hidden p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <p class="text-[11px] text-slate-600 dark:text-slate-300">
+                  Abre tu PDF bancario protegido con tu clave, copia las líneas de movimientos y pégalas aquí para conciliar al instante:
+                </p>
+                <textarea id="reconcile-paste-textarea" rows="5"
+                  placeholder="Ejemplo:&#10;04/12/2026 COMPRA SODIMAX 8.750 491.250&#10;10/12/2026 ABONO REMUNERACION 1.200.000 1.691.250"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                <div class="flex justify-end gap-2">
+                  <button type="button" id="btn-reconcile-paste-cancel"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors">
+                    Cerrar
+                  </button>
+                  <button type="button" id="btn-reconcile-parse-text"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Analizar y Conciliar Texto</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Estado Vacío Inicial -->
+          <div id="reconcile-empty-state"
+            class="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-2.5">
+            <div
+              class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+              <i data-lucide="scale" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Listo para conciliar tu cuenta bancaria</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Selecciona la cuenta y el mes arriba, luego sube el PDF del estado de cuenta mensual. ContaPro emparejará automáticamente tus registros, detectará cargos omitidos y te permitirá importarlos en un clic.
+            </p>
+          </div>
+
+          <!-- Resultados de la Conciliación -->
+          <div id="reconcile-results-wrapper" class="hidden space-y-4">
+
+            <!-- Metadatos Detectados de la Cartola -->
+            <div id="reconcile-statement-meta"
+              class="bg-white dark:bg-slate-900 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+              <!-- Dinámico -->
+            </div>
+
+            <!-- Tarjetas Resumen KPI -->
+            <div id="reconcile-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <!-- Dinámico -->
+            </div>
+
+            <!-- Barra de Filtros y Acciones Masivas -->
+            <div
+              class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div id="reconcile-tabs"
+                class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
+                <button type="button" data-reconcile-tab="all"
+                  class="reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+                  Todos <span id="reconcile-count-all" class="ml-1 text-[10px] opacity-75">0</span>
+                </button>
+                <button type="button" data-reconcile-tab="conciliados"
+                  class="reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                  Conciliados <span id="reconcile-count-matched" class="ml-1 text-[10px] opacity-75">0</span>
+                </button>
+                <button type="button" data-reconcile-tab="soloEnBanco"
+                  class="reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                  Solo en Banco <span id="reconcile-count-bank" class="ml-1 text-[10px] opacity-75">0</span>
+                </button>
+                <button type="button" data-reconcile-tab="soloEnApp"
+                  class="reconcile-tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                  Solo en App <span id="reconcile-count-app" class="ml-1 text-[10px] opacity-75">0</span>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-reconcile-import-all"
+                  class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span id="btn-reconcile-import-all-label">Importar Faltantes</span>
+                </button>
+                <button type="button" id="btn-reconcile-export-csv"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-sm transition-all">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Exportar CSV</span>
+                </button>
+                <button type="button" id="btn-reconcile-clear"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-all">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Limpiar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tabla de Resultados de Conciliación -->
+            <div id="reconcile-table-container"
+              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+              <!-- Dinámico -->
+            </div>
           </div>
 
         </section>
