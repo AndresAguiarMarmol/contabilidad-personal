@@ -1171,6 +1171,10 @@
       if (viewName === "account-detail" && state.selectedAccountId) {
         const acc = state.accounts.find(a => a.id === state.selectedAccountId);
         titleEl.textContent = acc ? `Detalle de Cuenta: ${acc.name}` : VIEW_METADATA[viewName].title;
+      } else if (viewName === "reconciliation" && (state.reconciliation?.accountId || state.selectedAccountId)) {
+        const targetId = state.reconciliation?.accountId || state.selectedAccountId;
+        const acc = state.accounts.find(a => a.id === targetId);
+        titleEl.textContent = acc ? `Conciliación: ${acc.name}` : VIEW_METADATA[viewName].title;
       } else {
         titleEl.textContent = VIEW_METADATA[viewName].title;
       }
@@ -1189,8 +1193,8 @@
       }
     });
 
-    // Actualizar estilos activos de navegación (Spec 043, Spec 044 & Spec 045: sub-vistas pertenecen a Configuración)
-    const activeNavView = viewName === "account-detail"
+    // Actualizar estilos activos de navegación (Spec 043, Spec 044, Spec 045 & Spec 072: sub-vistas de cuenta pertenecen a Cuentas)
+    const activeNavView = (viewName === "account-detail" || viewName === "reconciliation")
       ? "accounts"
       : (viewName === "chart-of-accounts" ? "settings" : (["currencies", "suppliers", "cloud-db"].includes(viewName) ? "settings" : viewName));
     document.querySelectorAll("[data-nav-view]").forEach((btn) => {
@@ -1482,6 +1486,9 @@
               <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 truncate max-w-[70px] sm:max-w-none">
                 ${typeLabels[acc.type] || acc.type}
               </span>
+              <button type="button" data-account-action="reconcile" data-id="${acc.id}" class="btn-card-reconcile-account p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors" title="Conciliar ${escapeHtml(acc.name)} con PDF">
+                <i data-lucide="file-check-2" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
+              </button>
               <button type="button" data-account-action="edit" data-id="${acc.id}" class="btn-card-edit-account p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors" title="Editar ${escapeHtml(acc.name)}">
                 <i data-lucide="pencil" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
               </button>
@@ -1516,6 +1523,15 @@
       card.addEventListener("click", () => {
         const id = card.getAttribute("data-account-id");
         openAccountDetail(id);
+      });
+    });
+
+    // Eventos de botones Conciliar PDF dentro de cada tarjeta de cuenta (Spec 072)
+    container.querySelectorAll(".btn-card-reconcile-account").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute("data-id");
+        if (id) openAccountReconciliation(id);
       });
     });
 
@@ -1970,21 +1986,9 @@
     setupNewTxBtn("btn-account-screen-new-tx");
     setupNewTxBtn("btn-screen-empty-tx");
 
-    // Acceso directo a Conciliación Bancaria preseleccionando esta cuenta (Spec 072)
+    // Acceso directo a Conciliación Bancaria integrado dentro de esta cuenta (Spec 072)
     document.getElementById("btn-account-screen-reconcile")?.addEventListener("click", () => {
-      state.reconciliation.accountId = account.id;
-      if (!state.reconciliation.month) {
-        state.reconciliation.month = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
-          ? Calculations.obtenerFechaLocalISO().slice(0, 7)
-          : new Date().toISOString().slice(0, 7);
-      }
-      if (state.reconciliation.parsedStatement && state.reconciliation.lastAccountId && state.reconciliation.lastAccountId !== account.id) {
-        state.reconciliation.parsedStatement = null;
-        state.reconciliation.result = null;
-        state.reconciliation.pdfName = "";
-        state.reconciliation.rawText = "";
-      }
-      switchView("reconciliation");
+      openAccountReconciliation(account.id);
     });
 
     // Vincular botones para ver PDF de factura/boleta (Spec 047)
@@ -7204,8 +7208,27 @@
   }
 
   // ========================================================
-  // MÓDULO DE CONCILIACIÓN BANCARIA CON PDF (SPEC 072)
+  // CONCILIACIÓN BANCARIA INTEGRADA POR CUENTA CON PDF (SPEC 072)
   // ========================================================
+  function openAccountReconciliation(accountId) {
+    if (!accountId) return;
+    state.selectedAccountId = accountId;
+    if (state.reconciliation.accountId && state.reconciliation.accountId !== accountId) {
+      state.reconciliation.parsedStatement = null;
+      state.reconciliation.result = null;
+      state.reconciliation.pdfName = "";
+      state.reconciliation.rawText = "";
+      state.reconciliation.activeTab = "all";
+    }
+    state.reconciliation.accountId = accountId;
+    if (!state.reconciliation.month) {
+      state.reconciliation.month = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+        ? Calculations.obtenerFechaLocalISO().slice(0, 7)
+        : new Date().toISOString().slice(0, 7);
+    }
+    switchView("reconciliation");
+  }
+
   function resolverDatosSugeridosDesdeBanco(bankMov, account) {
     const desc = (bankMov?.description || "").trim();
     const type = bankMov?.type === "income" ? "income" : "expense";
@@ -7214,7 +7237,8 @@
     let matchedSavedSupplier = null;
     let categoryCode = null;
     let categoryName = type === "income" ? "Otros Ingresos" : "Gastos Generales";
-    let paymentMethod = account?.type === "credit" ? "Tarjeta de Crédito" : "Transferencia";
+    const isCreditAcc = account?.type === "credit_card" || account?.type === "credit";
+    let paymentMethod = isCreditAcc ? "Tarjeta de Crédito" : "Transferencia";
 
     if (Calculations && typeof Calculations.extraerDatosDesdeTextoComprobante === "function") {
       const datos = Calculations.extraerDatosDesdeTextoComprobante(desc, catalog, state.suppliers);
@@ -7404,7 +7428,8 @@
   }
 
   function renderReconciliationView() {
-    const selAccount = document.getElementById("reconcile-account-select");
+    const activeBadgeEl = document.getElementById("reconcile-active-account-badge");
+    const backBtnLabel = document.getElementById("btn-back-to-account-detail-label");
     const monthInput = document.getElementById("reconcile-month-input");
     const tolSelect = document.getElementById("reconcile-tolerance-days");
     const fileBadge = document.getElementById("reconcile-file-badge");
@@ -7417,21 +7442,40 @@
     const btnImportAll = document.getElementById("btn-reconcile-import-all");
     const btnImportAllLabel = document.getElementById("btn-reconcile-import-all-label");
 
-    if (!selAccount) return;
+    if (!activeBadgeEl) return;
 
-    // 1. Poblar selector de cuentas (priorizando bancos/tarjetas si no hay cuenta seleccionada)
+    // 1. Resolver cuenta activa desde el contexto de la cuenta abierta
     const accounts = state.accounts || [];
-    if (!state.reconciliation.accountId || !accounts.some(a => a.id === state.reconciliation.accountId)) {
-      const preferred = accounts.find(a => a.type === "bank" || a.type === "credit") || accounts[0];
+    const targetAccId = state.reconciliation.accountId || state.selectedAccountId;
+    if (!targetAccId || !accounts.some(a => a.id === targetAccId)) {
+      const preferred = accounts.find(a => a.type === "bank" || a.type === "credit_card") || accounts[0];
       state.reconciliation.accountId = preferred ? preferred.id : "";
+    } else {
+      state.reconciliation.accountId = targetAccId;
     }
 
-    selAccount.innerHTML = accounts.length === 0
-      ? `<option value="">Sin cuentas registradas</option>`
-      : accounts.map(acc => {
-        const sel = acc.id === state.reconciliation.accountId ? "selected" : "";
-        return `<option value="${acc.id}" ${sel}>${escapeHtml(acc.name)} (${escapeHtml(acc.currency || getActiveBaseCurrencyCode())} · ${formatMoney(acc.currentBalance, acc.currency)})</option>`;
-      }).join("");
+    const account = accounts.find(a => a.id === state.reconciliation.accountId);
+    if (account) {
+      state.selectedAccountId = account.id;
+      const curCode = account.currency || getActiveBaseCurrencyCode();
+      activeBadgeEl.innerHTML = `
+        <div class="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-sm" style="background-color: ${account.color || '#10b981'}">
+          <i data-lucide="${account.icon || 'wallet'}" class="w-3.5 h-3.5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(account.name)}</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(curCode)} · ${formatMoney(account.currentBalance, account.currency)}</p>
+        </div>
+      `;
+      if (backBtnLabel) backBtnLabel.textContent = `Volver a ${account.name}`;
+      const titleEl = document.getElementById("page-title");
+      if (titleEl && state.currentView === "reconciliation") {
+        titleEl.textContent = `Conciliación: ${account.name}`;
+      }
+    } else {
+      activeBadgeEl.innerHTML = `<span class="text-slate-400">Sin cuenta seleccionada</span>`;
+      if (backBtnLabel) backBtnLabel.textContent = "Volver a Cuentas";
+    }
 
     if (!state.reconciliation.month) {
       state.reconciliation.month = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
@@ -7449,7 +7493,6 @@
     }
 
     const parsed = state.reconciliation.parsedStatement;
-    const account = accounts.find(a => a.id === state.reconciliation.accountId);
 
     if (!parsed || !account) {
       emptyEl?.classList.remove("hidden");
@@ -7787,7 +7830,6 @@
   }
 
   function initReconciliationEvents() {
-    const selAccount = document.getElementById("reconcile-account-select");
     const monthInput = document.getElementById("reconcile-month-input");
     const tolSelect = document.getElementById("reconcile-tolerance-days");
     const dropzone = document.getElementById("reconcile-pdf-dropzone");
@@ -7797,17 +7839,17 @@
     const pastePanel = document.getElementById("reconcile-paste-panel");
     const pasteTextarea = document.getElementById("reconcile-paste-textarea");
 
-    selAccount?.addEventListener("change", (e) => {
-      state.reconciliation.accountId = e.target.value;
-      if (state.reconciliation.rawText) {
-        const acc = (state.accounts || []).find(a => a.id === state.reconciliation.accountId);
-        state.reconciliation.parsedStatement = Calculations.parsearEstadoCuentaBancario(state.reconciliation.rawText, {
-          month: state.reconciliation.month,
-          accountType: acc?.type || "bank"
-        });
-        state.reconciliation.lastAccountId = state.reconciliation.accountId;
+    document.getElementById("btn-back-to-account-detail")?.addEventListener("click", () => {
+      const targetId = state.reconciliation.accountId || state.selectedAccountId;
+      if (targetId && (state.accounts || []).some(a => a.id === targetId)) {
+        openAccountDetail(targetId);
+      } else {
+        switchView("accounts");
       }
-      renderReconciliationView();
+    });
+
+    document.getElementById("btn-reconcile-back-accounts")?.addEventListener("click", () => {
+      switchView("accounts");
     });
 
     monthInput?.addEventListener("change", (e) => {

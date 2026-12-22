@@ -152,15 +152,21 @@ test("Spec 072 - RF-3: exportarConciliacionCSV genera reporte CSV estructurado",
   assert.ok(csv.includes("COMISION MANTENCION"));
 });
 
-test("Spec 072 - RF-4: index.html y app.js integran vista #view-reconciliation, navegación y acceso desde Detalles de Cuenta", () => {
-  assert.ok(htmlContent.includes('data-nav-view="reconciliation"'),
-    "index.html debe incluir botón de navegación Conciliación Bancaria");
+test("Spec 072 - RF-4: Conciliación integrada dentro de cada Cuenta (sin módulo separado en el menú lateral)", () => {
+  assert.ok(!htmlContent.includes('data-nav-view="reconciliation"'),
+    "index.html NO debe mostrar un módulo aparte de conciliación en el menú lateral");
   assert.ok(htmlContent.includes('id="view-reconciliation"'),
-    "index.html debe incluir la sección #view-reconciliation");
+    "index.html debe incluir la sub-vista #view-reconciliation");
+  assert.ok(htmlContent.includes('id="btn-back-to-account-detail"'),
+    "La vista de conciliación debe incluir botón #btn-back-to-account-detail para volver a la cuenta");
   assert.ok(htmlContent.includes('id="reconcile-pdf-input"'),
     "La vista de conciliación debe incluir selector de archivo PDF #reconcile-pdf-input");
   assert.ok(appJsSource.includes("function renderReconciliationView"),
     "app.js debe implementar renderReconciliationView");
+  assert.ok(appJsSource.includes("function openAccountReconciliation"),
+    "app.js debe implementar openAccountReconciliation para abrir la conciliación de una cuenta específica");
   assert.ok(appJsSource.includes('id="btn-account-screen-reconcile"'),
-    "Detalles de Cuenta debe ofrecer acceso directo #btn-account-screen-reconcile");
+    "Detalles de Cuenta debe ofrecer la opción #btn-account-screen-reconcile");
+  assert.ok(appJsSource.includes("btn-card-reconcile-account"),
+    "Las opciones de cada tarjeta de cuenta deben incluir acceso directo .btn-card-reconcile-account");
 });
