@@ -66,6 +66,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Pantalla de Cuenta con Gráfico de Evolución de Saldo Arriba y Movimientos Abajo (Spec 076):**
+  - **Serie Diaria Exacta de Saldo (`Calculations.calcularSerieSaldoCuentaUltimosDias`):** Reconstruye el saldo cierre de cada día calendario durante los últimos `7`, `15`, `30` o `90` días partiendo de `initialBalance` y aplicando ingresos, gastos, transferencias (origen y destino con `toAmount`) y partidas Split sin desfase horario UTC; calcula coordenadas, guías, línea de cero condicional, `linePathD` y `areaPathD` SVG sin divisiones por cero (`NaN`).
+  - **Layout Vertical en `#view-account-detail` (`assets/js/app.js`):** Arriba se presenta la tarjeta principal `#account-balance-chart-card` integrando identidad de la cuenta, saldo actual, variación del período, selector de rango (`#account-chart-range-tabs`: `7D`/`15D`/`30D`/`90D`), gráfico SVG de área/línea interactivo (`#account-balance-chart-svg`, con cursor hover/touch y lectura en vivo `#account-chart-hover-detail`) y franja compacta de Abonos/Cargos/Movimientos; inmediatamente debajo se presentan los filtros y el listado de movimientos en **Formato Anexo** (Spec 074).
+  - Suite TDD Red-Green en `tests/account-detail-balance-chart-layout.test.js` (3/3 aprobadas; 375/375 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Blindaje de Actualización PWA en iOS/iPhone y Auto-Reparación de Contenedor de Movimientos (Spec 075):**
   - **Service Worker Inmune a Caché HTTP de iOS (`sw.js` `contapersonal-v63`):** En `install` precarga cada recurso usando `new Request(url, { cache: "reload" })` para impedir que iOS Safari copie scripts/HTML antiguos desde su caché HTTP de disco al nuevo caché del SW; en `activate` ejecuta `self.clients.claim()` dentro de `e.waitUntil()`; en `fetch` usa `new Request(e.request.url, { cache: "no-cache" })` y respaldo offline `caches.match(..., { ignoreSearch: true })`.
   - **Versionado de Activos y Auto-Recarga en iPhone (`index.html`):** Todos los scripts JS y `styles.css` llevan parámetro `?v=63`; el registro del SW usa `{ updateViaCache: 'none' }`, verifica actualizaciones al volver a primer plano (`visibilitychange`) y recarga automáticamente una sola vez (con guardia `sessionStorage`) cuando se activa un nuevo controlador (`controllerchange`).
@@ -504,6 +509,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-26 — Spec 076: Pantalla de Cuenta con Gráfico de Saldo de los Últimos Días Arriba y Movimientos Abajo (SDD):**
+  - Creada especificación formal `specs/076-account-detail-balance-chart-layout/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/account-detail-balance-chart-layout.test.js` (3 pruebas cubriendo reconstrucción diaria exacta con movimientos previos/transferencias/splits, caso sin movimientos sin `NaN` y orden vertical arriba gráfico / abajo movimientos, alcanzando 375/375 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Añadida `calcularSerieSaldoCuentaUltimosDias()`.
+  - Actualizado `assets/js/app.js`: Rediseñada `renderAccountDetailView()` con tarjeta superior `#account-balance-chart-card` (gráfico SVG interactivo `#account-balance-chart-svg`, selector `7D/15D/30D/90D`, inspección hover/touch por día y franja compacta de Abonos/Cargos/Movimientos) y abajo los filtros y movimientos en Formato Anexo.
+  - Actualizados `sw.js` e `index.html` a versión `v64` y publicado en GitHub + Firebase Hosting (`mi-propia-contabilidad.web.app`).
 
 - **2026-12-26 — Spec 075: Blindaje de Actualización PWA en iOS/iPhone y Auto-Reparación de Contenedor de Movimientos (SDD):**
   - Creada especificación formal `specs/075-ios-pwa-cache-busting-auto-update/spec.md` (formato EARS).

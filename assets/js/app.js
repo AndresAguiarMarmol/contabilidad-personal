@@ -1834,12 +1834,13 @@
   function openAccountDetail(accountId) {
     state.selectedAccountId = accountId;
     if (!state.accountDetailFilter) {
-      state.accountDetailFilter = { search: "", type: "all", sortBy: "date", sortOrder: "desc" };
+      state.accountDetailFilter = { search: "", type: "all", sortBy: "date", sortOrder: "desc", chartDays: 30 };
     } else {
       state.accountDetailFilter.search = "";
       state.accountDetailFilter.type = "all";
       if (!state.accountDetailFilter.sortBy) state.accountDetailFilter.sortBy = "date";
       if (!state.accountDetailFilter.sortOrder) state.accountDetailFilter.sortOrder = "desc";
+      if (!state.accountDetailFilter.chartDays) state.accountDetailFilter.chartDays = 30;
     }
     switchView("account-detail");
   }
@@ -1990,8 +1991,58 @@
       `;
     }
 
+    const chartDays = Number(state.accountDetailFilter?.chartDays) || 30;
+    const balanceSeries = (Calculations && typeof Calculations.calcularSerieSaldoCuentaUltimosDias === "function")
+      ? Calculations.calcularSerieSaldoCuentaUltimosDias(account, state.transactions, {
+        days: chartDays,
+        locale: getActiveLocale()
+      })
+      : {
+        days: chartDays,
+        points: [],
+        minBalance: account.currentBalance || 0,
+        maxBalance: account.currentBalance || 0,
+        startBalance: account.currentBalance || 0,
+        endBalance: account.currentBalance || 0,
+        periodDelta: 0,
+        linePathD: "",
+        areaPathD: "",
+        baselineY: 164,
+        zeroLineY: null,
+        viewBoxWidth: 640,
+        viewBoxHeight: 190
+      };
+
+    const isPositiveTrend = balanceSeries.periodDelta >= 0;
+    const chartStrokeColor = isCredit
+      ? (account.currentBalance < 0 ? "#f43f5e" : "#10b981")
+      : (isPositiveTrend ? "#10b981" : "#3b82f6");
+    const chartGradId = `acc-bal-grad-${String(account.id || "x").replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    const lastChartPt = balanceSeries.points[balanceSeries.points.length - 1] || null;
+    const midChartPt = balanceSeries.points[Math.floor(balanceSeries.points.length / 2)] || null;
+    const firstChartPt = balanceSeries.points[0] || null;
+
+    const hitStepW = balanceSeries.points.length > 1
+      ? ((balanceSeries.viewBoxWidth - 28) / (balanceSeries.points.length - 1))
+      : balanceSeries.viewBoxWidth;
+    const chartHitZonesSvg = balanceSeries.points.map((pt) => {
+      const rx = Math.max(0, Number((pt.x - hitStepW / 2).toFixed(2)));
+      const rw = Number(hitStepW.toFixed(2));
+      return `<rect class="account-chart-hit cursor-crosshair" data-pt-idx="${pt.index}" x="${rx}" y="0" width="${rw}" height="${balanceSeries.viewBoxHeight}" fill="transparent"></rect>`;
+    }).join("");
+
+    const rangeButtonsHtml = [7, 15, 30, 90].map((d) => {
+      const active = d === chartDays;
+      return `<button type="button" data-chart-days="${d}" class="btn-account-chart-range px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${active ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"}">${d}D</button>`;
+    }).join("");
+
+    const deltaSign = balanceSeries.periodDelta > 0 ? "+" : "";
+    const deltaPillClass = balanceSeries.periodDelta >= 0
+      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+      : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300";
+
     container.innerHTML = `
-      <!-- Barra Superior: Botón Volver y Acción Rápida -->
+      <!-- Barra Superior: Botón Volver y Opciones Permitidas de la Cuenta -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button type="button" id="btn-back-to-accounts" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors self-start active:scale-95">
           <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
@@ -2018,110 +2069,187 @@
         </div>
       </div>
 
-      <!-- Ficha de Cabecera de la Cuenta -->
-      <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-md flex-shrink-0" style="background-color: ${account.color || '#10b981'}">
-            <i data-lucide="${account.icon || 'wallet'}" class="w-7 h-7"></i>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-xl font-bold text-slate-900 dark:text-white">${account.name}</h2>
-              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                ${typeLabels[account.type] || account.type}
-              </span>
-              <span class="text-[11px] font-semibold text-slate-400">
-                ${account.currency || 'CLP'}
-              </span>
+      <!-- BLOQUE SUPERIOR: GRÁFICO DE SALDO DE LOS ÚLTIMOS DÍAS (SPEC 076) -->
+      <div id="account-balance-chart-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- Cabecera de Saldo + Selector de Días -->
+        <div class="p-4 sm:p-5 pb-2 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white shadow-sm flex-shrink-0" style="background-color: ${account.color || '#10b981'}">
+              <i data-lucide="${account.icon || 'wallet'}" class="w-5 h-5 sm:w-6 sm:h-6"></i>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Pantalla de consulta de balance, abonos, cargos y movimientos asociados
-            </p>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">${escapeHtml(account.name)}</h2>
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  ${typeLabels[account.type] || account.type}
+                </span>
+                <span class="text-[10px] font-semibold text-slate-400">${escapeHtml(account.currency || 'CLP')}</span>
+              </div>
+              <div id="account-chart-hover-detail" class="mt-1 flex items-baseline gap-2.5 flex-wrap">
+                <p class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight ${balanceColor}">
+                  ${formatMoney(account.currentBalance, account.currency)}
+                </p>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${deltaPillClass}">
+                  ${deltaSign}${formatMoney(balanceSeries.periodDelta, account.currency)} · últimos ${chartDays}d
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div id="account-chart-range-tabs" class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 self-start flex-shrink-0">
+            ${rangeButtonsHtml}
           </div>
         </div>
 
-        <div class="text-left md:text-right border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
-          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">
-            ${isCredit ? 'Saldo Adeudado Actual' : 'Saldo Disponible Contable'}
-          </span>
-          <p class="text-2xl md:text-3xl font-extrabold tabular-nums ${balanceColor}">
-            ${formatMoney(account.currentBalance, account.currency)}
-          </p>
+        <!-- Gráfico SVG Interactivo de Evolución de Saldo -->
+        <div class="px-3 sm:px-5 pt-1 pb-2">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 px-1 mb-0.5 tabular-nums">
+            <span>Máx: ${formatMoney(balanceSeries.maxBalance, account.currency)}</span>
+            <span class="uppercase tracking-wider">Evolución de Saldo · Últimos ${chartDays} días</span>
+            <span>Mín: ${formatMoney(balanceSeries.minBalance, account.currency)}</span>
+          </div>
+          <svg id="account-balance-chart-svg" viewBox="0 0 ${balanceSeries.viewBoxWidth} ${balanceSeries.viewBoxHeight}" class="w-full h-40 sm:h-48 select-none overflow-visible" role="img" aria-label="Gráfico de evolución de saldo de los últimos ${chartDays} días de ${escapeHtml(account.name)}">
+            <defs>
+              <linearGradient id="${chartGradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${chartStrokeColor}" stop-opacity="0.28"></stop>
+                <stop offset="100%" stop-color="${chartStrokeColor}" stop-opacity="0.02"></stop>
+              </linearGradient>
+            </defs>
+
+            <!-- Guías horizontales suaves -->
+            <line x1="14" y1="18" x2="${balanceSeries.viewBoxWidth - 14}" y2="18" stroke="currentColor" class="text-slate-200/70 dark:text-slate-800" stroke-width="1" stroke-dasharray="3 4"></line>
+            <line x1="14" y1="${((18 + balanceSeries.baselineY) / 2).toFixed(1)}" x2="${balanceSeries.viewBoxWidth - 14}" y2="${((18 + balanceSeries.baselineY) / 2).toFixed(1)}" stroke="currentColor" class="text-slate-200/70 dark:text-slate-800" stroke-width="1" stroke-dasharray="3 4"></line>
+            <line x1="14" y1="${balanceSeries.baselineY}" x2="${balanceSeries.viewBoxWidth - 14}" y2="${balanceSeries.baselineY}" stroke="currentColor" class="text-slate-200 dark:text-slate-800" stroke-width="1"></line>
+            ${balanceSeries.zeroLineY !== null ? `<line x1="14" y1="${balanceSeries.zeroLineY}" x2="${balanceSeries.viewBoxWidth - 14}" y2="${balanceSeries.zeroLineY}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 4" opacity="0.7"></line>` : ""}
+
+            <!-- Área y Línea de Saldo -->
+            ${balanceSeries.areaPathD ? `<path d="${balanceSeries.areaPathD}" fill="url(#${chartGradId})"></path>` : ""}
+            ${balanceSeries.linePathD ? `<path d="${balanceSeries.linePathD}" fill="none" stroke="${chartStrokeColor}" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"></path>` : ""}
+
+            <!-- Cursor interactivo (hover / touch) -->
+            <line id="account-chart-cursor-line" x1="${lastChartPt ? lastChartPt.x : 14}" y1="14" x2="${lastChartPt ? lastChartPt.x : 14}" y2="${balanceSeries.baselineY}" stroke="${chartStrokeColor}" stroke-width="1.25" stroke-dasharray="3 3" opacity="0"></line>
+            ${lastChartPt ? `<circle id="account-chart-active-dot" cx="${lastChartPt.x}" cy="${lastChartPt.y}" r="5" fill="${chartStrokeColor}" stroke="#ffffff" stroke-width="2" class="dark:stroke-slate-900"></circle>` : ""}
+
+            <!-- Etiquetas de fechas en eje X -->
+            ${firstChartPt ? `<text x="14" y="${balanceSeries.viewBoxHeight - 6}" text-anchor="start" fill="currentColor" class="text-slate-400" font-size="11">${escapeHtml(firstChartPt.label)}</text>` : ""}
+            ${midChartPt ? `<text x="${(balanceSeries.viewBoxWidth / 2).toFixed(1)}" y="${balanceSeries.viewBoxHeight - 6}" text-anchor="middle" fill="currentColor" class="text-slate-400" font-size="11">${escapeHtml(midChartPt.label)}</text>` : ""}
+            ${lastChartPt ? `<text x="${balanceSeries.viewBoxWidth - 14}" y="${balanceSeries.viewBoxHeight - 6}" text-anchor="end" fill="currentColor" class="text-slate-400 font-semibold" font-size="11">Hoy</text>` : ""}
+
+            <!-- Zonas interactivas por día -->
+            ${chartHitZonesSvg}
+          </svg>
+        </div>
+
+        <!-- Franja Compacta de Resumen de la Cuenta -->
+        <div class="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 text-center">
+          <div class="py-2.5 px-2">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Abonos</span>
+            <p class="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums truncate mt-0.5">+${formatMoney(resumen.totalAbonos, account.currency)}</p>
+          </div>
+          <div class="py-2.5 px-2">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Cargos</span>
+            <p class="text-xs sm:text-sm font-bold text-rose-600 dark:text-rose-400 tabular-nums truncate mt-0.5">-${formatMoney(resumen.totalCargos, account.currency)}</p>
+          </div>
+          <div class="py-2.5 px-2">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Movimientos</span>
+            <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">${resumen.cantidadMovimientos}</p>
+          </div>
         </div>
       </div>
 
-      <!-- Tarjetas KPI Acumuladas -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Abonos / Entradas</span>
-            <div class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
-            </div>
+      <!-- BLOQUE INFERIOR: FILTROS Y MOVIMIENTOS DE LA CUENTA -->
+      <div class="space-y-3">
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="account-detail-search" value="${state.accountDetailFilter?.search || ''}" placeholder="Buscar en movimientos de ${escapeHtml(account.name)}..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
-          <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-            +${formatMoney(resumen.totalAbonos, account.currency)}
-          </p>
-          <p class="text-[10px] text-slate-400">Ingresos directos y transferencias recibidas</p>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="account-detail-type" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="all" ${typeVal === 'all' ? 'selected' : ''}>Todos los tipos</option>
+              <option value="expense" ${typeVal === 'expense' ? 'selected' : ''}>Gastos (-)</option>
+              <option value="income" ${typeVal === 'income' ? 'selected' : ''}>Ingresos (+)</option>
+              <option value="transfer" ${typeVal === 'transfer' ? 'selected' : ''}>Transferencias (↔)</option>
+            </select>
+            <select id="account-detail-sort" title="Organizar movimientos" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+              <option value="date:desc" ${detailSortValue === 'date:desc' ? 'selected' : ''}>Fecha: Más recientes ↓</option>
+              <option value="date:asc" ${detailSortValue === 'date:asc' ? 'selected' : ''}>Fecha: Más antiguos ↑</option>
+              <option value="supplier:asc" ${detailSortValue === 'supplier:asc' ? 'selected' : ''}>Proveedor: A → Z</option>
+              <option value="supplier:desc" ${detailSortValue === 'supplier:desc' ? 'selected' : ''}>Proveedor: Z → A</option>
+              <option value="category:asc" ${detailSortValue === 'category:asc' ? 'selected' : ''}>Categoría: A → Z</option>
+              <option value="category:desc" ${detailSortValue === 'category:desc' ? 'selected' : ''}>Categoría: Z → A</option>
+              <option value="amount:desc" ${detailSortValue === 'amount:desc' ? 'selected' : ''}>Monto: Mayor a menor ↓</option>
+              <option value="amount:asc" ${detailSortValue === 'amount:asc' ? 'selected' : ''}>Monto: Menor a mayor ↑</option>
+            </select>
+          </div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Cargos / Salidas</span>
-            <div class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <p class="text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-            -${formatMoney(resumen.totalCargos, account.currency)}
-          </p>
-          <p class="text-[10px] text-slate-400">Gastos pagados y transferencias enviadas</p>
-        </div>
-
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Historial Registrado</span>
-            <div class="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <i data-lucide="file-text" class="w-4 h-4"></i>
-            </div>
-          </div>
-          <p class="text-xl font-bold text-slate-900 dark:text-white tabular-nums">
-            ${resumen.cantidadMovimientos}
-          </p>
-          <p class="text-[10px] text-slate-400">Movimientos totales asociados a esta cuenta</p>
-        </div>
+        <!-- Lista de Movimientos de la Cuenta (Formato Anexo) -->
+        ${tableContent}
       </div>
-
-      <!-- Barra de Filtros Interna de la Cuenta -->
-      <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
-        <div class="relative flex-1">
-          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-          <input type="text" id="account-detail-search" value="${state.accountDetailFilter?.search || ''}" placeholder="Buscar en movimientos de ${account.name}..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-        </div>
-
-        <div class="flex items-center gap-2 flex-wrap">
-          <select id="account-detail-type" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <option value="all" ${typeVal === 'all' ? 'selected' : ''}>Todos los tipos</option>
-            <option value="expense" ${typeVal === 'expense' ? 'selected' : ''}>Gastos (-)</option>
-            <option value="income" ${typeVal === 'income' ? 'selected' : ''}>Ingresos (+)</option>
-            <option value="transfer" ${typeVal === 'transfer' ? 'selected' : ''}>Transferencias (↔)</option>
-          </select>
-          <select id="account-detail-sort" title="Organizar movimientos" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
-            <option value="date:desc" ${detailSortValue === 'date:desc' ? 'selected' : ''}>Fecha: Más recientes ↓</option>
-            <option value="date:asc" ${detailSortValue === 'date:asc' ? 'selected' : ''}>Fecha: Más antiguos ↑</option>
-            <option value="supplier:asc" ${detailSortValue === 'supplier:asc' ? 'selected' : ''}>Proveedor: A → Z</option>
-            <option value="supplier:desc" ${detailSortValue === 'supplier:desc' ? 'selected' : ''}>Proveedor: Z → A</option>
-            <option value="category:asc" ${detailSortValue === 'category:asc' ? 'selected' : ''}>Categoría: A → Z</option>
-            <option value="category:desc" ${detailSortValue === 'category:desc' ? 'selected' : ''}>Categoría: Z → A</option>
-            <option value="amount:desc" ${detailSortValue === 'amount:desc' ? 'selected' : ''}>Monto: Mayor a menor ↓</option>
-            <option value="amount:asc" ${detailSortValue === 'amount:asc' ? 'selected' : ''}>Monto: Menor a mayor ↑</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Tabla de Movimientos de la Cuenta -->
-      ${tableContent}
     `;
+
+    // Selector de rango de días del gráfico (7D / 15D / 30D / 90D - Spec 076)
+    container.querySelectorAll(".btn-account-chart-range").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const d = Number(btn.getAttribute("data-chart-days")) || 30;
+        if (!state.accountDetailFilter) state.accountDetailFilter = {};
+        state.accountDetailFilter.chartDays = d;
+        renderAccountDetailView();
+      });
+    });
+
+    // Interactividad hover / touch sobre el Gráfico de Saldo de los Últimos Días (Spec 076)
+    const chartSvg = document.getElementById("account-balance-chart-svg");
+    const hoverDetailEl = document.getElementById("account-chart-hover-detail");
+    const cursorLineEl = document.getElementById("account-chart-cursor-line");
+    const activeDotEl = document.getElementById("account-chart-active-dot");
+    const defaultHoverHtml = hoverDetailEl ? hoverDetailEl.innerHTML : "";
+
+    const highlightBalancePoint = (ptIdx) => {
+      const pt = balanceSeries.points[ptIdx];
+      if (!pt) return;
+      if (cursorLineEl) {
+        cursorLineEl.setAttribute("x1", String(pt.x));
+        cursorLineEl.setAttribute("x2", String(pt.x));
+        cursorLineEl.setAttribute("opacity", "0.85");
+      }
+      if (activeDotEl) {
+        activeDotEl.setAttribute("cx", String(pt.x));
+        activeDotEl.setAttribute("cy", String(pt.y));
+      }
+      if (hoverDetailEl) {
+        const dayDeltaTxt = pt.delta !== 0
+          ? ` (${pt.delta > 0 ? "+" : ""}${formatMoney(pt.delta, account.currency)})`
+          : "";
+        hoverDetailEl.innerHTML = `
+          <p class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight ${balanceColor}">
+            ${formatMoney(pt.balance, account.currency)}
+          </p>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
+            ${escapeHtml(pt.label)}${escapeHtml(dayDeltaTxt)}
+          </span>
+        `;
+      }
+    };
+
+    const resetBalanceHighlight = () => {
+      if (cursorLineEl) cursorLineEl.setAttribute("opacity", "0");
+      if (activeDotEl && lastChartPt) {
+        activeDotEl.setAttribute("cx", String(lastChartPt.x));
+        activeDotEl.setAttribute("cy", String(lastChartPt.y));
+      }
+      if (hoverDetailEl) hoverDetailEl.innerHTML = defaultHoverHtml;
+    };
+
+    chartSvg?.querySelectorAll(".account-chart-hit").forEach((rect) => {
+      const idx = Number(rect.getAttribute("data-pt-idx"));
+      rect.addEventListener("mouseenter", () => highlightBalancePoint(idx));
+      rect.addEventListener("click", () => highlightBalancePoint(idx));
+      rect.addEventListener("touchstart", () => highlightBalancePoint(idx), { passive: true });
+    });
+    chartSvg?.addEventListener("mouseleave", resetBalanceHighlight);
 
     // Vincular botón Volver a Cuentas
     document.getElementById("btn-back-to-accounts")?.addEventListener("click", () => {

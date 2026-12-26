@@ -5393,6 +5393,167 @@
     };
   }
 
+  // ========================================================
+  // SPEC 076: SERIE HISTÓRICA DE SALDO DIARIO DE CUENTA (ÚLTIMOS N DÍAS)
+  // ========================================================
+  /**
+   * Reconstruye la evolución diaria del saldo de una cuenta durante los últimos N días,
+   * generando coordenadas y trazos SVG listos para renderizado responsivo sin dependencias.
+   * @param {Object} account Cuenta financiera { id, initialBalance, currentBalance, currency, type }
+   * @param {Array<Object>} transactions Transacciones completas
+   * @param {Object} [options={}] { days = 30, endDate = null, locale = "es-ES", width = 640, height = 190 }
+   */
+  function calcularSerieSaldoCuentaUltimosDias(account, transactions = [], options = {}) {
+    const days = Math.max(2, Math.min(365, Math.round(Number(options.days) || 30)));
+    const width = Number(options.width) || 640;
+    const height = Number(options.height) || 190;
+    const padLeft = 14;
+    const padRight = 14;
+    const padTop = 18;
+    const padBottom = 26;
+    const locale = options.locale || "es-ES";
+
+    const endDateRaw = (options.endDate && /^\d{4}-\d{2}-\d{2}/.test(String(options.endDate)))
+      ? String(options.endDate).slice(0, 10)
+      : obtenerFechaLocalISO();
+
+    const [ey, em, ed] = endDateRaw.split("-").map(Number);
+    const endUtcMs = Date.UTC(ey, em - 1, ed, 12, 0, 0);
+    const DAY_MS = 86400000;
+
+    const formatUtcDay = (ms) => {
+      const d = new Date(ms);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(d.getUTCDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+
+    const dateKeys = [];
+    for (let i = days - 1; i >= 0; i--) {
+      dateKeys.push(formatUtcDay(endUtcMs - i * DAY_MS));
+    }
+    const startDateIso = dateKeys[0];
+    const endDateIso = dateKeys[dateKeys.length - 1];
+
+    const currency = account?.currency || "CLP";
+    let runningBalance = Number(account?.initialBalance || 0);
+    const dailyDeltas = Object.create(null);
+
+    const txs = Array.isArray(transactions) ? transactions : [];
+    const accId = account?.id;
+
+    if (accId) {
+      txs.forEach((tx) => {
+        if (!tx || typeof tx !== "object") return;
+        const rawDate = String(tx.date || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return;
+        if (rawDate > endDateIso) return;
+
+        let delta = 0;
+        const amt = Number(tx.amount || 0);
+
+        if (tx.isSplit && Array.isArray(tx.splitLines)) {
+          if (tx.accountId === accId) delta -= amt;
+          tx.splitLines.forEach((line) => {
+            if (line && line.targetAccountId === accId) {
+              delta += Number(line.amount || 0);
+            }
+          });
+        } else if (tx.type === "expense" && tx.accountId === accId) {
+          delta -= amt;
+        } else if (tx.type === "income" && tx.accountId === accId) {
+          delta += amt;
+        } else if (tx.type === "transfer") {
+          if (tx.accountId === accId) delta -= amt;
+          if (tx.toAccountId === accId) {
+            const credited = tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))
+              ? Number(tx.toAmount)
+              : amt;
+            delta += credited;
+          }
+        }
+
+        if (delta === 0) return;
+        if (rawDate < startDateIso) {
+          runningBalance += delta;
+        } else {
+          dailyDeltas[rawDate] = (dailyDeltas[rawDate] || 0) + delta;
+        }
+      });
+    }
+
+    const rawPoints = dateKeys.map((day) => {
+      const delta = Number(dailyDeltas[day] || 0);
+      runningBalance = normalizarMontoMoneda(runningBalance + delta, currency);
+      return {
+        date: day,
+        label: formatearFechaNaturalMovimiento(day, locale, ey),
+        balance: runningBalance,
+        delta: normalizarMontoMoneda(delta, currency)
+      };
+    });
+
+    const balances = rawPoints.map((p) => p.balance);
+    const minBalance = Math.min(...balances);
+    const maxBalance = Math.max(...balances);
+    const startBalance = rawPoints[0]?.balance ?? 0;
+    const endBalance = rawPoints[rawPoints.length - 1]?.balance ?? 0;
+    const periodDelta = normalizarMontoMoneda(endBalance - startBalance, currency);
+
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+    const baselineY = Number((height - padBottom).toFixed(2));
+    const range = maxBalance - minBalance;
+    const yPad = range > 0 ? range * 0.1 : 1;
+    const yMin = range > 0 ? minBalance - yPad : minBalance - 1;
+    const yMax = range > 0 ? maxBalance + yPad : maxBalance + 1;
+
+    const round2 = (n) => Number(n.toFixed(2));
+    const mapY = (val) => {
+      if (range === 0) return round2(padTop + plotH * 0.45);
+      const norm = (val - yMin) / (yMax - yMin);
+      return round2(padTop + plotH * (1 - norm));
+    };
+
+    const stepX = rawPoints.length > 1 ? plotW / (rawPoints.length - 1) : 0;
+    const points = rawPoints.map((p, idx) => ({
+      ...p,
+      index: idx,
+      x: round2(padLeft + idx * stepX),
+      y: mapY(p.balance)
+    }));
+
+    const linePathD = points
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
+      .join(" ");
+    const firstPt = points[0];
+    const lastPt = points[points.length - 1];
+    const areaPathD = (firstPt && lastPt)
+      ? `${linePathD} L ${lastPt.x} ${baselineY} L ${firstPt.x} ${baselineY} Z`
+      : "";
+
+    const zeroLineY = (minBalance < 0 && maxBalance > 0) ? mapY(0) : null;
+
+    return {
+      days,
+      startDate: startDateIso,
+      endDate: endDateIso,
+      points,
+      minBalance,
+      maxBalance,
+      startBalance,
+      endBalance,
+      periodDelta,
+      linePathD,
+      areaPathD,
+      baselineY,
+      zeroLineY,
+      viewBoxWidth: width,
+      viewBoxHeight: height
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -5401,6 +5562,7 @@
     calcularDatosGraficoTortaGastos,
     formatearFechaNaturalMovimiento,
     resolverEstiloVisualMovimiento,
+    calcularSerieSaldoCuentaUltimosDias,
     calcularEjecucionPresupuesto,
     validarTransaccion,
     aplicarTransaccionEnCuentas,
