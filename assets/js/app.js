@@ -1252,6 +1252,173 @@
   // ========================================================
   // RENDERIZADO 1: DASHBOARD PATRIMONIAL
   // ========================================================
+  // ========================================================
+  // COMPONENTE UNIFICADO DE FILA DE MOVIMIENTO (FORMATO ANEXO - SPEC 074)
+  // ========================================================
+  function formatNaturalMovementDate(isoStr) {
+    if (Calculations && typeof Calculations.formatearFechaNaturalMovimiento === "function") {
+      return Calculations.formatearFechaNaturalMovimiento(isoStr, getActiveLocale());
+    }
+    return formatDate(isoStr);
+  }
+
+  function renderUnifiedMovementRowHtml(tx, options = {}) {
+    const contextAccount = options.contextAccount || null;
+    const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
+    const isTransfer = tx.type === "transfer";
+    const style = (Calculations && typeof Calculations.resolverEstiloVisualMovimiento === "function")
+      ? Calculations.resolverEstiloVisualMovimiento(tx, state.accounts, {
+        contextAccount,
+        isAbonoOverride: options.isAbonoOverride
+      })
+      : {
+        icon: tx.type === "income" ? "trending-up" : (isTransfer ? "arrow-left-right" : "receipt"),
+        bgColor: tx.type === "income" ? "#f5b82e" : "#38bdf8",
+        primaryTitle: tx.category || "Movimiento",
+        accountLine: contextAccount?.name || "Cuenta",
+        detailLine: tx.supplier || tx.description || "",
+        signPrefix: tx.type === "income" ? "" : (isTransfer ? "↔ " : "-"),
+        amountColorClass: tx.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-500",
+        showVerifiedBadge: Boolean(tx.reconciledFromPdf || tx.invoicePdf)
+      };
+
+    const originAcc = (state.accounts || []).find(a => a.id === tx.accountId) || contextAccount || null;
+    const destAcc = tx.toAccountId ? (state.accounts || []).find(a => a.id === tx.toAccountId) : null;
+    const currencyCode = options.currencyCode || originAcc?.currency || getActiveBaseCurrencyCode();
+    const displayAmount = options.displayAmount !== undefined ? options.displayAmount : tx.amount;
+
+    const primaryTitle = options.primaryTitleOverride !== undefined ? options.primaryTitleOverride : style.primaryTitle;
+    const accountLine = options.accountLineOverride !== undefined ? options.accountLineOverride : style.accountLine;
+    const detailLine = options.detailLineOverride !== undefined ? options.detailLineOverride : style.detailLine;
+    const dateLabel = options.dateLabelOverride !== undefined ? options.dateLabelOverride : formatNaturalMovementDate(tx.date);
+    const iconName = options.iconOverride || style.icon;
+    const bgColor = options.bgColorOverride || style.bgColor;
+    const showBadge = options.showVerifiedBadge !== undefined ? options.showVerifiedBadge : style.showVerifiedBadge;
+
+    let formattedAmountHtml = `${style.signPrefix}${formatMoney(displayAmount, currencyCode)}`;
+    if (isTransfer && !contextAccount && tx.toAmount && destAcc) {
+      formattedAmountHtml = `${style.signPrefix}${formatMoney(displayAmount, currencyCode)} <span class="text-[11px] font-normal text-slate-400 block sm:inline">(${formatMoney(tx.toAmount, destAcc.currency)})</span>`;
+    }
+
+    const splitBadgeHtml = isSplit
+      ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 align-middle">Split (${tx.splitLines.length})</span>`
+      : "";
+    const statusBadgeHtml = options.statusBadgeHtml || "";
+
+    const pdfBtnHtml = (options.showPdfButton && tx.invoicePdf)
+      ? `<button type="button" class="btn-view-invoice inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200/80 dark:border-rose-800/80 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Ver comprobante PDF">
+           <i data-lucide="file-text" class="w-3 h-3"></i>
+           <span>PDF</span>
+         </button>`
+      : "";
+
+    let actionsHtml = options.customActionsHtml || "";
+    if (!actionsHtml && options.showActions === "edit-delete") {
+      actionsHtml = `
+        <button type="button" class="btn-edit-tx p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Editar movimiento" data-tx-id="${escapeHtml(tx.id)}">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+        </button>
+        <button type="button" class="btn-delete-tx p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Eliminar movimiento" data-tx-id="${escapeHtml(tx.id)}">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+    } else if (!actionsHtml && options.showActions === "menu") {
+      actionsHtml = `
+        <button type="button" class="btn-tx-actions-menu p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Opciones del movimiento" data-tx-id="${escapeHtml(tx.id)}">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+      `;
+    }
+
+    let splitDetailsHtml = "";
+    if (options.showSplitDetails && isSplit) {
+      splitDetailsHtml = `
+        <div class="mt-2.5 space-y-1 text-[12px] bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
+          <p class="font-bold text-slate-600 dark:text-slate-300 text-[10px] uppercase tracking-wider mb-1">Desglose de Partidas (${tx.splitLines.length}):</p>
+          ${tx.splitLines.map(l => {
+            const lineDestAcc = l.targetAccountId ? (state.accounts || []).find(a => a.id === l.targetAccountId) : null;
+            const isThisAcc = Boolean(contextAccount && l.targetAccountId === contextAccount.id);
+            const label = lineDestAcc ? lineDestAcc.name : (l.category || l.description || "Partida");
+            const extraNote = (l.description && l.description.trim() && l.description.trim().toLowerCase() !== String(label).trim().toLowerCase())
+              ? ` <span class="text-slate-400 font-normal">(${escapeHtml(l.description)})</span>`
+              : (lineDestAcc && !isThisAcc ? ` <span class="text-slate-400 font-normal">→ Cuenta</span>` : "");
+            return `
+              <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300 ${isThisAcc ? 'font-bold text-emerald-600 dark:text-emerald-400' : ''}">
+                <span class="truncate">• <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</strong>${extraNote}${isThisAcc ? ' ⭐' : ''}</span>
+                <span class="font-bold tabular-nums flex-shrink-0">${formatMoney(l.amount, currencyCode)}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    const rowExtraClass = options.rowClass || "";
+    const rowPadding = options.compact ? "py-3 px-1" : "py-3.5 px-4";
+    const rowBgClass = options.rowBgClass || "hover:bg-slate-50/80 dark:hover:bg-slate-800/40";
+    const txIdAttr = tx.id ? `data-tx-id="${escapeHtml(tx.id)}"` : "";
+    const verifiedTooltip = tx.reconciledFromPdf ? "Conciliado con banco" : (tx.invoicePdf ? "Con comprobante PDF" : "Movimiento registrado");
+
+    return `
+      <div class="unified-movement-row ${rowExtraClass} ${rowBgClass} ${rowPadding} flex items-start gap-3.5 transition-colors cursor-context-menu" ${txIdAttr}>
+        <!-- Columna Izquierda: Icono Circular de Categoría (44x44px) -->
+        <div class="relative flex-shrink-0 mt-0.5">
+          <div class="w-11 h-11 rounded-full flex items-center justify-center text-white shadow-sm" style="background-color: ${bgColor};">
+            <i data-lucide="${iconName}" class="w-5 h-5"></i>
+          </div>
+          ${showBadge ? `
+            <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white ring-2 ring-white dark:ring-slate-900 flex items-center justify-center" title="${verifiedTooltip}">
+              <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i>
+            </span>
+          ` : ""}
+        </div>
+
+        <!-- Columna Principal: 3 Líneas Alineadas (Formato Anexo) -->
+        <div class="flex-1 min-w-0">
+          <!-- Línea 1: Categoría (izq, bold 15-16px) | Monto (der, bold 15-16px coloreado) -->
+          <div class="flex items-baseline justify-between gap-3">
+            <div class="text-[15px] sm:text-base font-bold leading-snug text-slate-900 dark:text-white break-words min-w-0">
+              <span>${escapeHtml(primaryTitle)}</span>${splitBadgeHtml}${statusBadgeHtml}
+            </div>
+            <div class="text-[15px] sm:text-base font-bold tabular-nums leading-snug whitespace-nowrap flex-shrink-0 ${style.amountColorClass}">
+              ${formattedAmountHtml}
+            </div>
+          </div>
+
+          <!-- Línea 2: Cuenta financiera (izq, 13px muted) | Fecha natural (der, 13px muted) -->
+          <div class="flex items-baseline justify-between gap-3 mt-0.5">
+            <p class="text-[13px] font-normal leading-snug text-slate-500 dark:text-slate-400 truncate min-w-0" title="${escapeHtml(accountLine)}">
+              ${escapeHtml(accountLine)}
+            </p>
+            <span class="text-[13px] font-normal leading-snug text-slate-500 dark:text-slate-400 whitespace-nowrap flex-shrink-0">
+              ${escapeHtml(dateLabel)}
+            </span>
+          </div>
+
+          <!-- Línea 3: Proveedor / Concepto (izq, 13px muted) | Acciones discretas (der) -->
+          ${(detailLine || pdfBtnHtml || actionsHtml) ? `
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <p class="text-[13px] font-normal leading-snug text-slate-500 dark:text-slate-400 truncate min-w-0" title="${escapeHtml(detailLine)}">
+                ${detailLine ? escapeHtml(detailLine) : "&nbsp;"}
+              </p>
+              ${(pdfBtnHtml || actionsHtml) ? `
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  ${pdfBtnHtml}
+                  ${actionsHtml}
+                </div>
+              ` : ""}
+            </div>
+          ` : ""}
+
+          ${splitDetailsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  // ========================================================
+  // RENDERIZADO 1: DASHBOARD PATRIMONIAL
+  // ========================================================
   function renderDashboard() {
     const netWorthData = Calculations
       ? Calculations.calcularPatrimonioNeto(state.accounts, state.currencies)
@@ -1461,41 +1628,38 @@
       }
     }
 
-    // Últimos Movimientos (organizados cronológicamente por fecha - Spec 059)
+    // Últimos Movimientos en Formato Anexo Unificado (Spec 059 & Spec 074)
     const recentTxEl = document.getElementById("dash-recent-transactions");
     if (recentTxEl) {
       const sortedRecent = Calculations && Calculations.ordenarTransaccionesPorFecha
         ? Calculations.ordenarTransaccionesPorFecha(state.transactions, "desc")
         : state.transactions;
       const recent = sortedRecent.slice(0, 5);
-      recentTxEl.innerHTML = recent.map((tx) => {
-        const isIncome = tx.type === "income";
-        const isTransfer = tx.type === "transfer";
-        const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
+      if (recent.length === 0) {
+        recentTxEl.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">Sin movimientos registrados aún.</p>`;
+      } else {
+        recentTxEl.innerHTML = recent.map((tx) =>
+          renderUnifiedMovementRowHtml(tx, {
+            rowClass: "dash-tx-row rounded-lg",
+            compact: true,
+            showPdfButton: false,
+            showSplitDetails: false
+          })
+        ).join("");
 
-        const iconName = isSplit ? "split" : (isIncome ? "arrow-down-left" : isTransfer ? "arrow-left-right" : "arrow-up-right");
-        const iconClass = isSplit ? "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400" : (isIncome ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400" : isTransfer ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400" : "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400");
-        const amountColor = isIncome ? "text-emerald-600 dark:text-emerald-400" : isTransfer ? "text-blue-600 dark:text-blue-400" : "text-rose-600 dark:text-rose-400";
-        const splitBadge = isSplit ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300">Split (${tx.splitLines.length})</span>` : '';
-
-        const txAcc = (state.accounts || []).find(a => a.id === tx.accountId);
-        return `
-          <div class="py-2.5 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-lg ${iconClass} flex items-center justify-center">
-                <i data-lucide="${iconName}" class="w-4 h-4"></i>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">${tx.description} ${splitBadge}</p>
-                <p class="text-[10px] text-slate-400">${formatDate(tx.date)} · ${tx.category}</p>
-              </div>
-            </div>
-            <p class="text-xs font-bold tabular-nums ${amountColor}">
-              ${isIncome ? '+' : isTransfer ? '↔' : '-'}${formatMoney(tx.amount, txAcc?.currency)}
-            </p>
-          </div>
-        `;
-      }).join("");
+        recentTxEl.querySelectorAll(".dash-tx-row").forEach((row) => {
+          const txId = row.getAttribute("data-tx-id");
+          if (!txId) return;
+          row.addEventListener("click", () => {
+            const tx = (state.transactions || []).find(t => t.id === txId);
+            if (tx) openTransactionModal(tx.type || "expense", tx, tx.accountId);
+          });
+          row.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            abrirMenuContextualMovimiento(e.clientX, e.clientY, txId, null);
+          });
+        });
+      }
     }
   }
 
@@ -1762,134 +1926,65 @@
     } else {
       tableContent = `
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th id="th-account-detail-sort-date" data-detail-sort-field="date" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por fecha">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Fecha</span>
-                      ${detailSortIndicator("date")}
-                    </span>
-                  </th>
-                  <th class="py-3 px-4 whitespace-nowrap">Tipo</th>
-                  <th class="py-3 px-4">Concepto / Detalle</th>
-                  <th id="th-account-detail-sort-supplier" data-detail-sort-field="supplier" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por proveedor">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Proveedor / Beneficiario</span>
-                      ${detailSortIndicator("supplier")}
-                    </span>
-                  </th>
-                  <th id="th-account-detail-sort-category" data-detail-sort-field="category" class="py-3 px-4 whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por categoría">
-                    <span class="inline-flex items-center gap-1">
-                      <span>Categoría</span>
-                      ${detailSortIndicator("category")}
-                    </span>
-                  </th>
-                  <th id="th-account-detail-sort-amount" data-detail-sort-field="amount" class="py-3 px-4 text-right whitespace-nowrap cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors" title="Ordenar por monto">
-                    <span class="inline-flex items-center justify-end gap-1">
-                      <span>Monto</span>
-                      ${detailSortIndicator("amount")}
-                    </span>
-                  </th>
-                  <th class="py-3 px-4 text-center whitespace-nowrap">Acciones</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                ${filteredMovements.map((tx) => {
-        const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
+          <!-- Barra de Ordenamiento Rápido dentro de la Cuenta (Spec 060 & Spec 074) -->
+          <div class="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span class="uppercase tracking-wider text-[10px] text-slate-400 mr-1">Ordenar por:</span>
+            <button type="button" id="th-account-detail-sort-date" data-detail-sort-field="date" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap" title="Ordenar por fecha">
+              <span>Fecha</span>
+              ${detailSortIndicator("date")}
+            </button>
+            <button type="button" id="th-account-detail-sort-category" data-detail-sort-field="category" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap" title="Ordenar por categoría">
+              <span>Categoría</span>
+              ${detailSortIndicator("category")}
+            </button>
+            <button type="button" id="th-account-detail-sort-supplier" data-detail-sort-field="supplier" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap" title="Ordenar por proveedor">
+              <span>Proveedor / Beneficiario</span>
+              ${detailSortIndicator("supplier")}
+            </button>
+            <button type="button" id="th-account-detail-sort-amount" data-detail-sort-field="amount" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap" title="Ordenar por monto">
+              <span>Monto</span>
+              ${detailSortIndicator("amount")}
+            </button>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
+            ${filteredMovements.map((tx) => {
+              const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
+              let isAbono = false;
+              let displayAmount = tx.amount;
 
-        let isAbono = false;
-        let displayAmount = tx.amount;
-        let relLabel = "";
+              if (isSplit) {
+                if (tx.accountId === account.id) {
+                  isAbono = false;
+                  displayAmount = tx.amount;
+                } else {
+                  const myLine = tx.splitLines.find(l => l.targetAccountId === account.id);
+                  if (myLine) {
+                    isAbono = true;
+                    displayAmount = myLine.amount;
+                  }
+                }
+              } else if (tx.type === "income") {
+                isAbono = true;
+              } else if (tx.type === "expense") {
+                isAbono = false;
+              } else if (tx.type === "transfer") {
+                isAbono = tx.toAccountId === account.id;
+                if (isAbono && tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))) {
+                  displayAmount = Number(tx.toAmount);
+                }
+              }
 
-        if (isSplit) {
-          if (tx.accountId === account.id) {
-            isAbono = false;
-            displayAmount = tx.amount;
-            relLabel = "Cargo Pago Global (Split)";
-          } else {
-            const myLine = tx.splitLines.find(l => l.targetAccountId === account.id);
-            if (myLine) {
-              isAbono = true;
-              displayAmount = myLine.amount;
-              relLabel = "Partida recibida en esta cuenta";
-            }
-          }
-        } else if (tx.type === "income") {
-          isAbono = true;
-        } else if (tx.type === "expense") {
-          isAbono = false;
-        } else if (tx.type === "transfer") {
-          isAbono = tx.toAccountId === account.id;
-          if (isAbono && tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))) {
-            displayAmount = Number(tx.toAmount);
-          }
-          relLabel = isAbono ? "Transferencia Recibida (+)" : "Transferencia Enviada (-)";
-        }
-
-        const typeBadgeClass = isSplit
-          ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300"
-          : (tx.type === "income"
-            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-            : (tx.type === "transfer" ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"));
-
-        const splitDetailsHtml = isSplit ? `
-                    <div class="mt-2 space-y-1 text-[11px] bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
-                      <p class="font-bold text-slate-700 dark:text-slate-300 text-[10px] uppercase tracking-wider">Desglose de Partidas (${tx.splitLines.length}):</p>
-                      ${tx.splitLines.map(l => {
-          const isThisAcc = l.targetAccountId === account.id;
-          return `
-                          <div class="flex items-center justify-between text-slate-600 dark:text-slate-300 ${isThisAcc ? 'font-bold text-emerald-600 dark:text-emerald-400' : ''}">
-                            <span>• ${l.description || 'Partida'} ${isThisAcc ? '⭐ (Asignado a esta cuenta)' : ''}</span>
-                            <span class="tabular-nums font-semibold">${formatMoney(l.amount, account.currency)}</span>
-                          </div>
-                        `;
-        }).join("")}
-                    </div>
-                  ` : "";
-
-        return `
-                    <tr class="account-tx-row hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-context-menu" data-tx-id="${escapeHtml(tx.id)}">
-                      <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${formatDate(tx.date)}</td>
-                      <td class="py-3 px-4 whitespace-nowrap">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${typeBadgeClass}">
-                          ${isSplit ? 'Split' : (tx.type === 'income' ? 'Ingreso' : tx.type === 'transfer' ? 'Transfer' : 'Gasto')}
-                        </span>
-                      </td>
-                      <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
-                        <div>${tx.description}</div>
-                        ${tx.invoicePdf ? `
-                          <button type="button" class="btn-view-invoice mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200 dark:border-rose-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
-                            <i data-lucide="file-text" class="w-3 h-3"></i>
-                            <span>Ver PDF</span>
-                          </button>
-                        ` : ''}
-                        ${relLabel ? `<span class="text-[10px] font-normal text-slate-400">${relLabel}</span>` : ''}
-                        ${splitDetailsHtml}
-                      </td>
-                      <td class="py-3 px-4 text-slate-700 dark:text-slate-300">
-                        ${tx.supplier ? `
-                          <div class="flex items-center gap-1.5 font-medium">
-                            <i data-lucide="store" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0"></i>
-                            <span class="truncate max-w-[150px]" title="${escapeHtml(tx.supplier)}">${escapeHtml(tx.supplier)}</span>
-                          </div>
-                        ` : `<span class="text-slate-400 dark:text-slate-500 italic text-[11px]">—</span>`}
-                      </td>
-                      <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${tx.category}</td>
-                      <td class="py-3 px-4 text-right font-bold tabular-nums ${isAbono ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} whitespace-nowrap text-sm">
-                        ${isAbono ? '+' : '-'}${formatMoney(displayAmount, account.currency)}
-                      </td>
-                      <td class="py-3 px-4 text-center whitespace-nowrap">
-                        <button type="button" class="btn-tx-actions-menu p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Opciones del movimiento" data-tx-id="${escapeHtml(tx.id)}">
-                          <i data-lucide="more-vertical" class="w-4 h-4"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-      }).join("")}
-              </tbody>
-            </table>
+              return renderUnifiedMovementRowHtml(tx, {
+                rowClass: "account-tx-row",
+                contextAccount: account,
+                isAbonoOverride: isAbono,
+                displayAmount,
+                currencyCode: account.currency,
+                showActions: "menu",
+                showPdfButton: true,
+                showSplitDetails: true
+              });
+            }).join("")}
           </div>
         </div>
       `;
@@ -2069,7 +2164,7 @@
       renderAccountDetailView();
     });
 
-    container.querySelectorAll("th[data-detail-sort-field]").forEach((th) => {
+    container.querySelectorAll("[data-detail-sort-field]").forEach((th) => {
       th.addEventListener("click", () => {
         if (!state.accountDetailFilter) state.accountDetailFilter = {};
         const field = th.getAttribute("data-detail-sort-field") || "date";
@@ -2628,120 +2723,18 @@
         : state.transactions);
 
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No hay movimientos que coincidan con los filtros aplicados.</td></tr>`;
+      tbody.innerHTML = `<div class="py-10 px-4 text-center text-xs text-slate-400">No hay movimientos que coincidan con los filtros aplicados.</div>`;
       return;
     }
 
-    const catalog = getPlanCatalog();
-
-    tbody.innerHTML = filtered.map((tx) => {
-      const isIncome = tx.type === "income";
-      const isTransfer = tx.type === "transfer";
-      const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
-      const typeLabel = isSplit ? "Split" : (isIncome ? "Ingreso" : isTransfer ? "Transferencia" : "Gasto");
-      const typeBadge = isSplit
-        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300"
-        : (isIncome
-          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-          : isTransfer ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300");
-
-      const account = state.accounts.find(a => a.id === tx.accountId);
-      const toAccount = tx.toAccountId ? state.accounts.find(a => a.id === tx.toAccountId) : null;
-      const accountName = (isTransfer && toAccount)
-        ? `${account ? account.name : 'Cuenta'} → ${toAccount.name}`
-        : (account ? account.name : "Cuenta");
-
-      // Resolver código contable para mostrar badge elegante
-      let displayCode = tx.categoryCode;
-      if (!displayCode && !isSplit && !isTransfer && tx.category && Calculations && Calculations.resolverCategoriaPlan) {
-        const resolved = Calculations.resolverCategoriaPlan(tx.category, catalog);
-        if (resolved) displayCode = resolved.code;
-      }
-
-      const splitDetailsHtml = isSplit ? `
-        <div class="mt-2 space-y-1 text-[11px] bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800">
-          <p class="font-bold text-slate-700 dark:text-slate-300 text-[10px] uppercase tracking-wider mb-1">Desglose de Partidas (${tx.splitLines.length}):</p>
-          ${tx.splitLines.map(l => {
-        const destAcc = l.targetAccountId ? state.accounts.find(a => a.id === l.targetAccountId) : null;
-        const primaryLabel = destAcc ? destAcc.name : (l.category || l.description || "Partida");
-        const extraNote = (l.description && l.description.trim() && l.description.trim().toLowerCase() !== String(primaryLabel).trim().toLowerCase())
-          ? ` <span class="text-slate-400 font-normal">(${escapeHtml(l.description)})</span>`
-          : (destAcc ? ` <span class="text-slate-400 font-normal">→ Cuenta</span>` : "");
-        return `
-              <div class="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span>• <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(primaryLabel)}</strong>${extraNote}</span>
-                <span class="font-bold tabular-nums">${formatMoney(l.amount, account?.currency)}</span>
-              </div>
-            `;
-      }).join("")}
-        </div>
-      ` : '';
-
-      const categoryCellHtml = isTransfer ? `
-        <span class="text-slate-400 dark:text-slate-500 italic text-xs">Transferencia</span>
-      ` : isSplit ? `
-        <div class="flex flex-col">
-          <span class="font-medium text-slate-700 dark:text-slate-200">${tx.category}</span>
-          <span class="text-[10px] text-indigo-500 font-mono font-semibold">Desglose múltiple</span>
-        </div>
-      ` : `
-        <div class="flex flex-col">
-          <span class="font-medium text-slate-700 dark:text-slate-200">${tx.category}</span>
-          ${displayCode ? `<span class="text-[10px] text-slate-400 font-mono font-semibold">${displayCode}</span>` : ''}
-        </div>
-      `;
-
-      let amountDisplay = "";
-      if (isTransfer && tx.toAmount && toAccount) {
-        amountDisplay = `↔ ${formatMoney(tx.amount, account?.currency)} <span class="text-[11px] font-normal text-slate-400 block sm:inline">(${formatMoney(tx.toAmount, toAccount.currency)})</span>`;
-      } else {
-        amountDisplay = `${isIncome ? '+' : isTransfer ? '↔' : '-'}${formatMoney(tx.amount, account?.currency)}`;
-      }
-
-      return `
-        <tr class="tx-table-row hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-context-menu" data-tx-id="${escapeHtml(tx.id)}">
-          <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${formatDate(tx.date)}</td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${typeBadge}">
-              ${typeLabel}
-            </span>
-          </td>
-          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
-            <div>${tx.description}</div>
-            ${tx.invoicePdf ? `
-              <button type="button" class="btn-view-invoice mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200 dark:border-rose-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
-                <i data-lucide="file-text" class="w-3 h-3"></i>
-                <span>Ver Factura/Boleta (PDF)</span>
-              </button>
-            ` : ''}
-            ${splitDetailsHtml}
-          </td>
-          <td class="py-3 px-4 text-slate-700 dark:text-slate-300">
-            ${tx.supplier ? `
-              <div class="flex items-center gap-1.5 font-medium">
-                <i data-lucide="store" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0"></i>
-                <span class="truncate max-w-[150px]" title="${escapeHtml(tx.supplier)}">${escapeHtml(tx.supplier)}</span>
-              </div>
-            ` : `<span class="text-slate-400 dark:text-slate-500 italic text-[11px]">—</span>`}
-          </td>
-          <td class="py-3 px-4">${categoryCellHtml}</td>
-          <td class="py-3 px-4 text-slate-500">${accountName}</td>
-          <td class="py-3 px-4 text-right font-bold tabular-nums ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : isTransfer ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">
-            ${amountDisplay}
-          </td>
-          <td class="py-3 px-4 text-center whitespace-nowrap">
-            <div class="flex items-center justify-center gap-1">
-              <button type="button" class="btn-edit-tx p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Editar movimiento" data-tx-id="${escapeHtml(tx.id)}">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
-              <button type="button" class="btn-delete-tx p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Eliminar movimiento" data-tx-id="${escapeHtml(tx.id)}">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join("");
+    tbody.innerHTML = filtered.map((tx) =>
+      renderUnifiedMovementRowHtml(tx, {
+        rowClass: "tx-table-row",
+        showActions: "edit-delete",
+        showPdfButton: true,
+        showSplitDetails: true
+      })
+    ).join("");
 
     tbody.querySelectorAll(".btn-edit-tx").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -7774,131 +7767,84 @@
         const tx = row.pair.appTransaction;
         const isExpense = bm.type === "expense";
         const badgeExtra = row.pair.dayDiff > 0 ? ` (±${row.pair.dayDiff}d)` : "";
-        return `
-          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-            <td class="px-4 py-3 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <i data-lucide="check" class="w-3 h-3"></i>
-                Conciliado${badgeExtra}
-              </span>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
-              <div>${escapeHtml(bm.date || "—")}</div>
-              ${row.pair.dayDiff > 0 ? `<div class="text-[10px] text-slate-400">App: ${escapeHtml((tx.date || "").slice(0, 10))}</div>` : ""}
-            </td>
-            <td class="px-4 py-3 text-xs">
-              <div class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(bm.description)}</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                App: ${escapeHtml(tx.description || tx.supplier || "Movimiento")} ${tx.category ? `· <span class="text-emerald-600 dark:text-emerald-400">${escapeHtml(tx.category)}</span>` : ""}
-              </div>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
-              ${isExpense ? "-" : "+"}${formatMoney(bm.amount, cur)}
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-right">
-              <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
-                <i data-lucide="pencil" class="w-3 h-3"></i>
-                <span>Ver</span>
-              </button>
-            </td>
-          </tr>
-        `;
+        return renderUnifiedMovementRowHtml(tx, {
+          contextAccount: account,
+          isAbonoOverride: !isExpense,
+          displayAmount: bm.amount,
+          currencyCode: cur,
+          dateLabelOverride: formatNaturalMovementDate(bm.date),
+          detailLineOverride: bm.description || tx.supplier || tx.description || "",
+          showVerifiedBadge: true,
+          statusBadgeHtml: `<span class="ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 align-middle">Conciliado${badgeExtra}</span>`,
+          customActionsHtml: `
+            <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+              <span>Ver</span>
+            </button>
+          `
+        });
       }
 
       if (row.kind === "soloEnBanco") {
         const bm = row.bankMov;
         const isExpense = bm.type === "expense";
         const movIdx = result.soloEnBanco.indexOf(bm);
-        return `
-          <tr class="bg-amber-50/40 dark:bg-amber-950/10 hover:bg-amber-50/80 dark:hover:bg-amber-950/20 transition-colors">
-            <td class="px-4 py-3 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                Solo en Banco
-              </span>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
-              ${escapeHtml(bm.date || "—")}
-            </td>
-            <td class="px-4 py-3 text-xs">
-              <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(bm.description)}</div>
-              <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
-                Faltante en ContaPro · ${isExpense ? "Cargo / Gasto" : "Abono / Ingreso"}
-              </div>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
-              ${isExpense ? "-" : "+"}${formatMoney(bm.amount, cur)}
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-right">
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" class="btn-reconcile-quick-add inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95" data-bank-idx="${movIdx}" title="Importar automáticamente a ContaPro">
-                  <i data-lucide="plus" class="w-3 h-3"></i>
-                  <span>Registrar</span>
-                </button>
-                <button type="button" class="btn-reconcile-edit-add inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-bank-idx="${movIdx}" title="Abrir formulario completo para elegir categoría/proveedor">
-                  <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
+        const pseudoTx = {
+          id: "",
+          type: isExpense ? "expense" : "income",
+          category: isExpense ? "Cargo Bancario (PDF)" : "Abono Bancario (PDF)",
+          accountId: account.id,
+          description: bm.description,
+          amount: bm.amount,
+          date: bm.date
+        };
+        return renderUnifiedMovementRowHtml(pseudoTx, {
+          contextAccount: account,
+          isAbonoOverride: !isExpense,
+          displayAmount: bm.amount,
+          currencyCode: cur,
+          rowBgClass: "bg-amber-50/40 dark:bg-amber-950/10 hover:bg-amber-50/80 dark:hover:bg-amber-950/20",
+          showVerifiedBadge: false,
+          statusBadgeHtml: `<span class="ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 align-middle">Solo en Banco</span>`,
+          customActionsHtml: `
+            <button type="button" class="btn-reconcile-quick-add inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95" data-bank-idx="${movIdx}" title="Importar automáticamente a ContaPro">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>Registrar</span>
+            </button>
+            <button type="button" class="btn-reconcile-edit-add inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-bank-idx="${movIdx}" title="Abrir formulario completo para elegir categoría/proveedor">
+              <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+            </button>
+          `
+        });
       }
 
       // soloEnApp
       const tx = row.appTx;
       const isExpense = (tx.direction || tx.type) === "expense";
       const amt = tx.effectiveAmount !== undefined ? tx.effectiveAmount : tx.amount;
-      return `
-        <tr class="bg-blue-50/30 dark:bg-blue-950/10 hover:bg-blue-50/60 dark:hover:bg-blue-950/20 transition-colors">
-          <td class="px-4 py-3 whitespace-nowrap">
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
-              <i data-lucide="file-question" class="w-3 h-3"></i>
-              Solo en App
-            </span>
-          </td>
-          <td class="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
-            ${escapeHtml((tx.date || "").slice(0, 10))}
-          </td>
-          <td class="px-4 py-3 text-xs">
-            <div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(tx.description || tx.supplier || "Movimiento")}</div>
-            <div class="text-[11px] text-blue-600 dark:text-blue-400 mt-0.5">
-              Registrado en ContaPro sin coincidencia en el PDF ${tx.category ? `· ${escapeHtml(tx.category)}` : ""}
-            </div>
-          </td>
-          <td class="px-4 py-3 whitespace-nowrap text-right font-mono text-xs font-bold ${isExpense ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}">
-            ${isExpense ? "-" : "+"}${formatMoney(amt, cur)}
-          </td>
-          <td class="px-4 py-3 whitespace-nowrap text-right">
-            <div class="inline-flex items-center gap-1">
-              <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Editar movimiento">
-                <i data-lucide="pencil" class="w-3 h-3"></i>
-                <span>Editar</span>
-              </button>
-              <button type="button" class="btn-reconcile-delete-app inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Eliminar posible duplicado">
-                <i data-lucide="trash-2" class="w-3 h-3"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
+      return renderUnifiedMovementRowHtml(tx, {
+        contextAccount: account,
+        isAbonoOverride: !isExpense,
+        displayAmount: amt,
+        currencyCode: cur,
+        rowBgClass: "bg-blue-50/30 dark:bg-blue-950/10 hover:bg-blue-50/60 dark:hover:bg-blue-950/20",
+        showVerifiedBadge: false,
+        statusBadgeHtml: `<span class="ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 align-middle">Solo en App</span>`,
+        customActionsHtml: `
+          <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Editar movimiento">
+            <i data-lucide="pencil" class="w-3 h-3"></i>
+            <span>Editar</span>
+          </button>
+          <button type="button" class="btn-reconcile-delete-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Eliminar posible duplicado">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+          </button>
+        `
+      });
     }).join("");
 
     tableContainer.innerHTML = `
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <th class="px-4 py-3">Estado</th>
-              <th class="px-4 py-3">Fecha</th>
-              <th class="px-4 py-3">Detalle / Comercio</th>
-              <th class="px-4 py-3 text-right">Monto</th>
-              <th class="px-4 py-3 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
-            ${rowsHtml}
-          </tbody>
-        </table>
+      <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
+        ${rowsHtml}
       </div>
     `;
 
@@ -8515,7 +8461,7 @@
       renderTransactions();
     });
 
-    document.querySelectorAll("#view-transactions th[data-sort-field]").forEach((th) => {
+    document.querySelectorAll("#view-transactions [data-sort-field]").forEach((th) => {
       th.addEventListener("click", () => {
         const field = th.getAttribute("data-sort-field") || "date";
         const currentField = state.filters.txSortBy || "date";

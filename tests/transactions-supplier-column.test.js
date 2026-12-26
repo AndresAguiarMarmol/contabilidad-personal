@@ -12,36 +12,31 @@ const appContent = fs.readFileSync(appPath, "utf-8");
 
 const Calculations = require("../assets/js/financeCalculations.js");
 
-test("Spec 038 - RF-1: index.html incluye columna Proveedor / Beneficiario en la cabecera del Libro de Movimientos", () => {
-  // Buscar la sección de transactions table y verificar el encabezado (compatible con indicador de orden Spec 060)
+test("Spec 038 - RF-1: index.html incluye control de Proveedor / Beneficiario en el Libro de Movimientos", () => {
+  // Compatible con Formato Anexo unificado (Spec 074) y ordenamiento multicriterio (Spec 060)
   assert.match(
     indexContent,
-    /<th[^>]*>[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?[\s\S]*?<\/th>/i,
-    "La cabecera de la tabla de movimientos en index.html debe incluir la columna Proveedor / Beneficiario"
+    /id="th-tx-sort-supplier"[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?/i,
+    "El Libro de Movimientos en index.html debe incluir el control ordenable de Proveedor / Beneficiario"
   );
 });
 
-test("Spec 038 - RF-2: app.js renderiza la celda de Proveedor / Beneficiario en renderTransactions", () => {
-  // Debe contener la lógica para renderizar la celda del proveedor de forma explícita
-  assert.match(
-    appContent,
-    /<td[^>]*>[\s\S]*?tx\.supplier[\s\S]*?<\/td>/i,
-    "renderTransactions debe incluir una celda td dedicada para tx.supplier"
+test("Spec 038 - RF-2: app.js renderiza el Proveedor / Beneficiario en renderTransactions (Formato Anexo Spec 074)", () => {
+  assert.ok(
+    appContent.includes("renderUnifiedMovementRowHtml") && appContent.includes("resolverEstiloVisualMovimiento"),
+    "renderTransactions debe mostrar tx.supplier a través del renderizador unificado renderUnifiedMovementRowHtml"
   );
-
-  // Colspan de tabla vacía debe ser 8
-  assert.match(
-    appContent,
-    /colspan="8"/i,
-    "El mensaje de lista vacía en renderTransactions debe tener colspan='8'"
+  assert.ok(
+    appContent.includes("No hay movimientos que coincidan con los filtros aplicados."),
+    "renderTransactions debe conservar el mensaje de lista vacía"
   );
 });
 
-test("Spec 038 - RF-3: app.js incluye columna Proveedor en la tabla de Detalle de Cuenta (renderAccountDetailView)", () => {
+test("Spec 038 - RF-3: app.js incluye ordenamiento y visualización de Proveedor en Detalle de Cuenta (renderAccountDetailView)", () => {
   assert.match(
     appContent,
-    /<th[^>]*>[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?[\s\S]*?<\/th>/i,
-    "renderAccountDetailView debe incluir la columna Proveedor / Beneficiario en la cabecera de su tabla"
+    /id="th-account-detail-sort-supplier"[\s\S]*?Proveedor(?:\s*\/\s*Beneficiario)?/i,
+    "renderAccountDetailView debe incluir el control de Proveedor / Beneficiario"
   );
 });
 

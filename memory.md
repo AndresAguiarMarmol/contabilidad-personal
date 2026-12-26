@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Formato Unificado de Movimientos ("Formato Anexo" de 3 Líneas) en Toda la App (Spec 074):**
+  - **Fecha Natural sin Desfase Horario (`Calculations.formatearFechaNaturalMovimiento`):** Extrae directamente `YYYY-MM-DD` sin desplazamiento UTC y formatea como `"21 de diciembre"` / `"27 de noviembre"` en el año actual (añadiendo `"de YYYY"` cuando pertenece a otro año) con soporte ES/EN.
+  - **Estilos Semánticos y Jerarquía de 3 Líneas (`Calculations.resolverEstiloVisualMovimiento`):** Asigna deterministamente ícono Lucide y color circular de categoría (`44×44px` con insignia verde de confirmación), ubicando Categoría/Cuenta Contable (`primaryTitle`) en Línea 1 izquierda y Monto coloreado (verde ingresos, rojo negativo gastos, azul transferencias) en Línea 1 derecha con tipografía destacada (`15px–16px` bold); Cuenta financiera en Línea 2 izquierda y Fecha natural en Línea 2 derecha (`13px` muted); Proveedor/Concepto en Línea 3 izquierda y acciones discretas (PDF, editar, eliminar, menú o registrar conciliación) a la derecha (`13px` muted).
+  - **Componente Único en Todas las Vistas (`renderUnifiedMovementRowHtml` en `assets/js/app.js`):** Aplicado de forma homogénea en **Dashboard (Últimos Movimientos + enlace Mostrar más)**, **Libro de Movimientos** (con barra de ordenamiento rápido multicriterio), **Detalles de Cuenta** y **Conciliación Bancaria**, preservando menú contextual, visor PDF, desglose Split y filtros.
+  - Suite TDD Red-Green en `tests/unified-movement-row-format.test.js` (3/3 aprobadas; `tests/transactions-supplier-column.test.js` actualizado; 368/368 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Gráfico de Torta SVG Interactivo para Distribución de Gastos en el Dashboard (Spec 073):**
   - **Cálculo Puro y Geometría SVG (`Calculations.calcularDatosGraficoTortaGastos` y `PALETA_GRAFICO_TORTA_GASTOS`):** Calcula los sectores circulares ordenados descendentemente (`pathD`, ángulos `0°–360°`, porcentajes a 1 decimal, coordenadas de etiqueta interna `labelX`/`labelY`, manejo exacto de categoría única 100% con `isFullCircle: true` y consolidación automática de colas largas en `"Otros gastos"` cuando superan `maxSlices = 7`).
   - **Sustitución en el Dashboard (`assets/js/app.js`):** Reemplaza las antiguas barras horizontales de `#dash-category-distribution` por un gráfico de torta SVG sin dependencias externas (`#dash-expense-pie-chart`, 100% offline PWA), con porcentajes visibles sobre sectores amplios (`>= 8%`), indicador de detalle interactivo (`#dash-pie-active-detail`) y leyenda sincronizada (`#dash-expense-pie-legend`) con resaltado interactivo por hover y clic/tap en modo claro y oscuro.
@@ -491,6 +497,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-26 — Spec 074: Formato Unificado de Movimientos ("Formato Anexo" de 3 Líneas) en Dashboard y Todas las Vistas (SDD):**
+  - Creada especificación formal `specs/074-unified-movement-row-format/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/unified-movement-row-format.test.js` (3 pruebas cubriendo formato natural de fecha `"21 de diciembre"`, resolución visual de 3 líneas con icono circular y uso unificado en las 4 vistas de movimientos; actualizado `tests/transactions-supplier-column.test.js`; alcanzando 368/368 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Añadidas `formatearFechaNaturalMovimiento()` y `resolverEstiloVisualMovimiento()`.
+  - Actualizado `index.html` y `assets/js/app.js`: Creado `renderUnifiedMovementRowHtml()` con icono circular `44×44px`, Línea 1 bold `15px–16px` (Categoría | Monto), Línea 2 `13px` (Cuenta | Fecha natural) y Línea 3 `13px` (Proveedor/Concepto | Acciones), aplicado en Dashboard (`renderDashboard` + botón *"Mostrar más"*), Libro de Movimientos (`renderTransactions` + chips de ordenamiento rápido), Detalles de Cuenta (`renderAccountDetailView`) y Conciliación Bancaria (`renderReconciliationView`).
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v62`.
 
 - **2026-12-26 — Spec 073: Gráfico de Torta SVG Interactivo para Distribución de Gastos en el Dashboard (SDD):**
   - Creada especificación formal `specs/073-dashboard-expenses-pie-chart/spec.md` (formato EARS).

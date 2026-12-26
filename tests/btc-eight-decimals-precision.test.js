@@ -128,9 +128,10 @@ test('Spec 065 - RF-1 & RF-4: app.js elimina min="1" y min="0.01" en montos de m
   assert.ok(appJsSource.includes('id="tx-input-amount" min="0.00000001"'), '#tx-input-amount debe permitir desde 0.00000001');
   assert.ok(appJsSource.includes('id="tx-fx-to-amount" step="any" min="0.00000001"'), '#tx-fx-to-amount debe permitir desde 0.00000001');
 
-  // Detalle de cuenta debe pasar account.currency al formatear movimientos
+  // Detalle de cuenta debe pasar account.currency al formatear movimientos (compatible con renderUnifiedMovementRowHtml Spec 074)
   assert.ok(
-    appJsSource.includes('formatMoney(displayAmount, account.currency)'),
+    appJsSource.includes('formatMoney(displayAmount, account.currency)') ||
+    (appJsSource.includes('currencyCode: account.currency') && appJsSource.includes('formatMoney(displayAmount, currencyCode)')),
     'renderAccountDetailView debe formatear los movimientos con account.currency'
   );
 });

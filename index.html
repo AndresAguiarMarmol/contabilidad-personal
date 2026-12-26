@@ -550,19 +550,26 @@
               </div>
             </div>
 
-            <!-- Últimos Movimientos Registrados -->
+            <!-- Últimos Movimientos Registrados (Formato Anexo - Spec 074) -->
             <div
-              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between space-y-3">
               <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
                   Últimos Movimientos
                 </h2>
                 <button data-nav-view="transactions"
-                  class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline">Ver todos</button>
+                  class="text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  title="Ver todos los movimientos">•••</button>
               </div>
-              <div id="dash-recent-transactions" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <div id="dash-recent-transactions" class="divide-y divide-slate-100 dark:divide-slate-800/80">
                 <!-- Dinámico -->
+              </div>
+              <div class="pt-1 flex justify-end">
+                <button type="button" data-nav-view="transactions"
+                  class="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline transition-colors">
+                  Mostrar más
+                </button>
               </div>
             </div>
           </div>
@@ -765,68 +772,52 @@
             </div>
           </div>
 
-          <!-- Tabla de Transacciones -->
+          <!-- Lista Unificada de Transacciones (Formato Anexo - Spec 074) -->
           <div
             class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr
-                    class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                    <th id="th-tx-sort-date" data-sort-field="date"
-                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
-                      title="Ordenar por fecha">
-                      <span class="inline-flex items-center gap-1">
-                        <span>Fecha</span>
-                        <span id="tx-sort-date-indicator" data-sort-indicator="date"
-                          class="text-emerald-600 dark:text-emerald-400 font-bold">↓</span>
-                      </span>
-                    </th>
-                    <th class="py-3 px-4">Tipo</th>
-                    <th class="py-3 px-4">Concepto</th>
-                    <th id="th-tx-sort-supplier" data-sort-field="supplier"
-                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
-                      title="Ordenar por proveedor / beneficiario">
-                      <span class="inline-flex items-center gap-1">
-                        <span>Proveedor / Beneficiario</span>
-                        <span data-sort-indicator="supplier"
-                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                      </span>
-                    </th>
-                    <th id="th-tx-sort-category" data-sort-field="category"
-                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
-                      title="Ordenar por categoría">
-                      <span class="inline-flex items-center gap-1">
-                        <span>Categoría</span>
-                        <span data-sort-indicator="category"
-                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                      </span>
-                    </th>
-                    <th id="th-tx-sort-account" data-sort-field="account"
-                      class="py-3 px-4 cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
-                      title="Ordenar por cuenta">
-                      <span class="inline-flex items-center gap-1">
-                        <span>Cuenta</span>
-                        <span data-sort-indicator="account"
-                          class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                      </span>
-                    </th>
-                    <th id="th-tx-sort-amount" data-sort-field="amount"
-                      class="py-3 px-4 text-right cursor-pointer select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors whitespace-nowrap"
-                      title="Ordenar por monto">
-                      <span class="inline-flex items-center justify-end gap-1">
-                        <span>Monto</span>
-                        <span data-sort-indicator="amount" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
-                      </span>
-                    </th>
-                    <th class="py-3 px-4 text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="transactions-table-body"
-                  class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                  <!-- Dinámico -->
-                </tbody>
-              </table>
+            <!-- Barra de Ordenamiento Rápido Multicriterio (Spec 060 & Spec 074) -->
+            <div
+              class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] text-slate-400 mr-1">Ordenar por:</span>
+              <button type="button" id="th-tx-sort-date" data-sort-field="date"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap"
+                title="Ordenar por fecha">
+                <span>Fecha</span>
+                <span id="tx-sort-date-indicator" data-sort-indicator="date"
+                  class="text-emerald-600 dark:text-emerald-400 font-bold">↓</span>
+              </button>
+              <button type="button" id="th-tx-sort-category" data-sort-field="category"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap"
+                title="Ordenar por categoría">
+                <span>Categoría</span>
+                <span data-sort-indicator="category"
+                  class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+              </button>
+              <button type="button" id="th-tx-sort-account" data-sort-field="account"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap"
+                title="Ordenar por cuenta">
+                <span>Cuenta</span>
+                <span data-sort-indicator="account"
+                  class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+              </button>
+              <button type="button" id="th-tx-sort-supplier" data-sort-field="supplier"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap"
+                title="Ordenar por proveedor / beneficiario">
+                <span>Proveedor / Beneficiario</span>
+                <span data-sort-indicator="supplier"
+                  class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+              </button>
+              <button type="button" id="th-tx-sort-amount" data-sort-field="amount"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer select-none whitespace-nowrap"
+                title="Ordenar por monto">
+                <span>Monto</span>
+                <span data-sort-indicator="amount"
+                  class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+              </button>
+            </div>
+            <div id="transactions-table-body"
+              class="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <!-- Dinámico -->
             </div>
           </div>
         </section>

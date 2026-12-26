@@ -5199,10 +5199,197 @@
       };
     });
 
-    return {
+      return {
       total,
       categoryCount: entries.length,
       slices
+    };
+  }
+
+  // ========================================================
+  // SPEC 074: FORMATO UNIFICADO DE MOVIMIENTOS (FORMATO ANEXO)
+  // ========================================================
+  const MESES_NATURALES_ES = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+  ];
+  const MESES_NATURALES_EN = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
+  /**
+   * Formatea una fecha contable en formato natural sin desfase horario ("21 de diciembre", "27 de noviembre").
+   * Si pertenece a un año distinto al año de referencia, incluye el año explícito.
+   * @param {string} isoStr Fecha ISO o YYYY-MM-DD
+   * @param {string} [locale="es-ES"]
+   * @param {number|null} [referenceYear=null]
+   * @returns {string}
+   */
+  function formatearFechaNaturalMovimiento(isoStr, locale = "es-ES", referenceYear = null) {
+    if (!isoStr) return "—";
+    const match = String(isoStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return formatearFechaCalendario(isoStr, locale);
+
+    const year = parseInt(match[1], 10);
+    const monthIdx = parseInt(match[2], 10) - 1;
+    const day = parseInt(match[3], 10);
+    if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) {
+      return formatearFechaCalendario(isoStr, locale);
+    }
+
+    const refYear = Number.isFinite(Number(referenceYear)) && Number(referenceYear) > 0
+      ? Number(referenceYear)
+      : new Date().getFullYear();
+    const isEn = String(locale || "").toLowerCase().startsWith("en");
+
+    if (isEn) {
+      const mName = MESES_NATURALES_EN[monthIdx];
+      return year !== refYear ? `${mName} ${day}, ${year}` : `${mName} ${day}`;
+    }
+
+    const mName = MESES_NATURALES_ES[monthIdx];
+    return year !== refYear ? `${day} de ${mName} de ${year}` : `${day} de ${mName}`;
+  }
+
+  /**
+   * Resuelve icono circular, color semántico y la jerarquía de 3 líneas del Formato Anexo (Spec 074):
+   * - Línea 1 izq: Categoría / Cuenta Contable (primaryTitle) | der: Monto con color y signo
+   * - Línea 2 izq: Cuenta financiera (accountLine)            | der: Fecha natural
+   * - Línea 3 izq: Proveedor / Beneficiario o Concepto (detailLine)
+   * @param {Object} tx Movimiento
+   * @param {Array<Object>} [accounts=[]] Catálogo de cuentas
+   * @param {Object} [options={}] { contextAccount, isAbonoOverride }
+   */
+  function resolverEstiloVisualMovimiento(tx, accounts = [], options = {}) {
+    const safeTx = tx || {};
+    const accList = Array.isArray(accounts) ? accounts : [];
+    const contextAccount = options.contextAccount || null;
+    const isSplit = Boolean(safeTx.isSplit && Array.isArray(safeTx.splitLines) && safeTx.splitLines.length > 0);
+    const isIncome = safeTx.type === "income";
+    const isTransfer = safeTx.type === "transfer";
+
+    const originAcc = accList.find(a => a && a.id === safeTx.accountId) || contextAccount || null;
+    const destAcc = safeTx.toAccountId ? accList.find(a => a && a.id === safeTx.toAccountId) : null;
+
+    // 1. Línea 1 izquierda: Categoría / Cuenta Contable
+    const primaryTitle = isTransfer
+      ? "Transferencia"
+      : (isSplit
+        ? (safeTx.category || "Varios (Split)")
+        : (safeTx.category || (isIncome ? "Ingreso" : "Gasto")));
+
+    // 2. Línea 2 izquierda: Cuenta financiera
+    const accountLine = (isTransfer && destAcc)
+      ? `${originAcc ? originAcc.name : "Cuenta"} → ${destAcc.name}`
+      : (originAcc ? originAcc.name : (safeTx.accountName || "Cuenta"));
+
+    // 3. Línea 3 izquierda: Proveedor / Beneficiario y/o descripción
+    const supplierClean = String(safeTx.supplier || "").trim();
+    const descClean = String(safeTx.description || "").trim();
+    let detailLine = "";
+    if (supplierClean && descClean) {
+      const sLow = supplierClean.toLowerCase();
+      const dLow = descClean.toLowerCase();
+      if (dLow === sLow || dLow === `pago ${sLow}` || dLow.includes(sLow)) {
+        detailLine = supplierClean;
+      } else {
+        detailLine = `${supplierClean} · ${descClean}`;
+      }
+    } else {
+      detailLine = supplierClean || descClean || "";
+    }
+
+    // 4. Icono y color circular semántico según categoría / tipo
+    const catNorm = `${primaryTitle} ${detailLine}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+    let icon = "receipt";
+    let bgColor = "#38bdf8"; // Sky blue por defecto
+
+    if (isSplit) {
+      icon = "split";
+      bgColor = "#7c3aed"; // Violeta
+    } else if (isTransfer) {
+      icon = "arrow-left-right";
+      bgColor = "#3b82f6"; // Azul
+    } else if (isIncome) {
+      if (/(interes|dividendo|rendimiento|inversion|rentabilidad)/.test(catNorm)) {
+        icon = "percent";
+        bgColor = "#f5b82e"; // Amarillo / Dorado (igual a referencia)
+      } else if (/(sueldo|salario|nomina|remuneracion|honorario)/.test(catNorm)) {
+        icon = "briefcase";
+        bgColor = "#10b981"; // Esmeralda
+      } else {
+        icon = "trending-up";
+        bgColor = "#10b981";
+      }
+    } else {
+      if (/(casa|jardin|hogar|vivienda|arriendo|alquiler|hipoteca|mobiliario|ferreteria|sodimax|homecenter)/.test(catNorm)) {
+        icon = "home";
+        bgColor = "#38bdf8"; // Celeste (igual a referencia)
+      } else if (/(supermercado|alimentacion|comida|restaurante|cafe|mercado|despensa|lider|jumbo|tottus)/.test(catNorm)) {
+        icon = "shopping-cart";
+        bgColor = "#f97316"; // Naranja
+      } else if (/(transporte|combustible|bencina|gasolina|auto|uber|taxi|peaje|metro|viaje|vuelo)/.test(catNorm)) {
+        icon = "car";
+        bgColor = "#6366f1"; // Índigo
+      } else if (/(salud|farmacia|medicina|medico|clinica|doctor|hospital|dental)/.test(catNorm)) {
+        icon = "heart-pulse";
+        bgColor = "#f43f5e"; // Rosa
+      } else if (/(servicio|luz|agua|gas|internet|telefono|electricidad|enel|entel|movistar|wom)/.test(catNorm)) {
+        icon = "zap";
+        bgColor = "#eab308"; // Ámbar
+      } else if (/(educacion|colegio|universidad|curso|libro)/.test(catNorm)) {
+        icon = "graduation-cap";
+        bgColor = "#a855f7"; // Púrpura
+      } else if (/(entretenimiento|ocio|cine|netflix|spotify|suscripcion|streaming|juego)/.test(catNorm)) {
+        icon = "film";
+        bgColor = "#ec4899"; // Magenta
+      } else if (/(regalo|vestuario|ropa|compra|tecnologia|calzado|tienda)/.test(catNorm)) {
+        icon = "shopping-bag";
+        bgColor = "#14b8a6"; // Teal
+      } else if (/(banco|comision|impuesto|seguro|tarjeta|financ)/.test(catNorm)) {
+        icon = "landmark";
+        bgColor = "#64748b"; // Pizarra
+      } else {
+        icon = "receipt";
+        bgColor = "#38bdf8";
+      }
+    }
+
+    // 5. Signo y color del monto
+    let signPrefix = "-";
+    let amountColorClass = "text-rose-600 dark:text-rose-500";
+    if (options.isAbonoOverride === true) {
+      signPrefix = "";
+      amountColorClass = "text-emerald-600 dark:text-emerald-400";
+    } else if (options.isAbonoOverride === false) {
+      signPrefix = "-";
+      amountColorClass = "text-rose-600 dark:text-rose-500";
+    } else if (isIncome) {
+      signPrefix = "";
+      amountColorClass = "text-emerald-600 dark:text-emerald-400";
+    } else if (isTransfer) {
+      signPrefix = "↔ ";
+      amountColorClass = "text-blue-600 dark:text-blue-400";
+    }
+
+    const showVerifiedBadge = Boolean(
+      safeTx.reconciledFromPdf || safeTx.invoicePdf || (!isIncome && !isTransfer)
+    );
+
+    return {
+      icon,
+      bgColor,
+      primaryTitle,
+      accountLine,
+      detailLine,
+      signPrefix,
+      amountColorClass,
+      showVerifiedBadge
     };
   }
 
@@ -5212,6 +5399,8 @@
     calcularBalanceMes,
     PALETA_GRAFICO_TORTA_GASTOS,
     calcularDatosGraficoTortaGastos,
+    formatearFechaNaturalMovimiento,
+    resolverEstiloVisualMovimiento,
     calcularEjecucionPresupuesto,
     validarTransaccion,
     aplicarTransaccionEnCuentas,
