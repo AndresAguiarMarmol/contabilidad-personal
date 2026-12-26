@@ -5079,10 +5079,139 @@
     return "\uFEFF" + rows.join("\r\n");
   }
 
+  // ========================================================
+  // SPEC 073: GRÁFICO DE TORTA PARA DISTRIBUCIÓN DE GASTOS
+  // ========================================================
+  const PALETA_GRAFICO_TORTA_GASTOS = [
+    "#10b981", // Esmeralda
+    "#3b82f6", // Azul
+    "#f59e0b", // Ámbar
+    "#f43f5e", // Coral / Rosa
+    "#8b5cf6", // Violeta
+    "#06b6d4", // Cian
+    "#f97316", // Naranja
+    "#ec4899", // Magenta
+    "#14b8a6", // Verde Azulado
+    "#64748b"  // Pizarra (Otros)
+  ];
+
+  /**
+   * Calcula los sectores geométricos (SVG) para el gráfico de torta de gastos del Dashboard (Spec 073).
+   * @param {Object<string, number>} categoryExpenses Mapa { [categoria]: monto }
+   * @param {Object} [options] { maxSlices, radius, cx, cy, palette }
+   * @returns {{ total: number, categoryCount: number, slices: Array<Object> }}
+   */
+  function calcularDatosGraficoTortaGastos(categoryExpenses, options = {}) {
+    const maxSlices = Math.max(2, Number(options.maxSlices) || 7);
+    const radius = Number(options.radius) || 92;
+    const cx = Number(options.cx) || 110;
+    const cy = Number(options.cy) || 110;
+    const palette = Array.isArray(options.palette) && options.palette.length > 0
+      ? options.palette
+      : PALETA_GRAFICO_TORTA_GASTOS;
+
+    if (!categoryExpenses || typeof categoryExpenses !== "object") {
+      return { total: 0, categoryCount: 0, slices: [] };
+    }
+
+    const entries = Object.entries(categoryExpenses)
+      .map(([category, rawAmt]) => ({
+        category: String(category || "Otros").trim() || "Otros",
+        amount: Number(rawAmt)
+      }))
+      .filter((item) => Number.isFinite(item.amount) && item.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+
+    const total = entries.reduce((sum, item) => sum + item.amount, 0);
+    if (total <= 0 || entries.length === 0) {
+      return { total: 0, categoryCount: 0, slices: [] };
+    }
+
+    let consolidated = entries.map((e) => ({ ...e, isOthers: false, groupedCount: 1 }));
+    if (consolidated.length > maxSlices) {
+      const keepCount = maxSlices - 1;
+      const head = consolidated.slice(0, keepCount);
+      const tail = consolidated.slice(keepCount);
+      const tailSum = tail.reduce((sum, item) => sum + item.amount, 0);
+      consolidated = [
+        ...head,
+        {
+          category: "Otros gastos",
+          amount: tailSum,
+          isOthers: true,
+          groupedCount: tail.length
+        }
+      ];
+    }
+
+    const degToRad = (deg) => ((deg - 90) * Math.PI) / 180;
+    const roundCoord = (n) => Number(n.toFixed(2));
+    let currentAngle = 0;
+
+    const slices = consolidated.map((item, idx) => {
+      const ratio = item.amount / total;
+      const sweep = ratio * 360;
+      const startAngle = Number(currentAngle.toFixed(4));
+      const endAngle = idx === consolidated.length - 1 ? 360 : Number((currentAngle + sweep).toFixed(4));
+      const midAngle = (startAngle + endAngle) / 2;
+      currentAngle = endAngle;
+
+      const percentage = Math.round(ratio * 1000) / 10;
+      const isFullCircle = consolidated.length === 1 || ratio >= 0.9999;
+      const color = item.isOthers ? "#64748b" : palette[idx % (palette.length - 1 || 1)];
+
+      let pathD = "";
+      if (isFullCircle) {
+        const topY = roundCoord(cy - radius);
+        const botY = roundCoord(cy + radius);
+        pathD = `M ${cx} ${topY} A ${radius} ${radius} 0 1 1 ${cx} ${botY} A ${radius} ${radius} 0 1 1 ${cx} ${topY} Z`;
+      } else {
+        const startRad = degToRad(startAngle);
+        const endRad = degToRad(endAngle);
+        const x1 = roundCoord(cx + radius * Math.cos(startRad));
+        const y1 = roundCoord(cy + radius * Math.sin(startRad));
+        const x2 = roundCoord(cx + radius * Math.cos(endRad));
+        const y2 = roundCoord(cy + radius * Math.sin(endRad));
+        const largeArc = sweep > 180 ? 1 : 0;
+        pathD = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+      }
+
+      const labelRadius = isFullCircle ? 0 : radius * 0.63;
+      const midRad = degToRad(midAngle);
+      const labelX = roundCoord(cx + labelRadius * Math.cos(midRad));
+      const labelY = roundCoord(cy + labelRadius * Math.sin(midRad));
+
+      return {
+        index: idx,
+        category: item.category,
+        amount: item.amount,
+        percentage,
+        color,
+        startAngle,
+        endAngle,
+        midAngle,
+        pathD,
+        labelX,
+        labelY,
+        isFullCircle,
+        isOthers: Boolean(item.isOthers),
+        groupedCount: item.groupedCount
+      };
+    });
+
+    return {
+      total,
+      categoryCount: entries.length,
+      slices
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
     calcularBalanceMes,
+    PALETA_GRAFICO_TORTA_GASTOS,
+    calcularDatosGraficoTortaGastos,
     calcularEjecucionPresupuesto,
     validarTransaccion,
     aplicarTransaccionEnCuentas,

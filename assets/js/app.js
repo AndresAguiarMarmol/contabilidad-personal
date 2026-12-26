@@ -1329,27 +1329,135 @@
       }
     }
 
-    // Distribución de Gastos por Categoría
+    // Distribución de Gastos por Categoría — Gráfico de Torta SVG Interactivo (Spec 073)
     const catDistEl = document.getElementById("dash-category-distribution");
     if (catDistEl) {
-      const sortedCats = Object.entries(balanceData.categoryExpenses).sort((a, b) => b[1] - a[1]);
-      if (sortedCats.length === 0) {
-        catDistEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Sin gastos registrados en el período.</p>`;
-      } else {
-        catDistEl.innerHTML = sortedCats.map(([catName, amount]) => {
-          const pct = balanceData.expense > 0 ? Math.round((amount / balanceData.expense) * 100) : 0;
-          return `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-medium text-slate-700 dark:text-slate-300">${catName}</span>
-                <span class="font-bold tabular-nums text-slate-900 dark:text-white">${formatMoney(amount)} <span class="text-[11px] font-normal text-slate-400">(${pct}%)</span></span>
-              </div>
-              <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
-              </div>
+      const pieData = (Calculations && typeof Calculations.calcularDatosGraficoTortaGastos === "function")
+        ? Calculations.calcularDatosGraficoTortaGastos(balanceData.categoryExpenses, { maxSlices: 7, radius: 92, cx: 110, cy: 110 })
+        : { total: 0, categoryCount: 0, slices: [] };
+
+      if (!pieData.slices || pieData.slices.length === 0 || pieData.total <= 0) {
+        catDistEl.innerHTML = `
+          <div class="py-6 flex flex-col items-center justify-center text-center gap-2 text-slate-400">
+            <div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+              <i data-lucide="pie-chart" class="w-5 h-5 text-slate-400"></i>
             </div>
+            <p class="text-xs">Sin gastos registrados en el período.</p>
+          </div>
+        `;
+      } else {
+        const slicesSvg = pieData.slices.map((s) => {
+          const titleTxt = `${escapeHtml(s.category)}: ${escapeHtml(formatMoney(s.amount))} (${s.percentage}%)`;
+          const shapeEl = s.isFullCircle
+            ? `<circle cx="110" cy="110" r="92" fill="${s.color}" class="dash-pie-slice cursor-pointer transition-all duration-200 stroke-white dark:stroke-slate-900" stroke-width="2" data-slice-idx="${s.index}" style="transform-origin: 110px 110px;"><title>${titleTxt}</title></circle>`
+            : `<path d="${s.pathD}" fill="${s.color}" class="dash-pie-slice cursor-pointer transition-all duration-200 stroke-white dark:stroke-slate-900" stroke-width="2" stroke-linejoin="round" data-slice-idx="${s.index}" style="transform-origin: 110px 110px;"><title>${titleTxt}</title></path>`;
+
+          const labelEl = s.percentage >= 8
+            ? `<text x="${s.labelX}" y="${s.labelY}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="11" font-weight="700" class="pointer-events-none select-none" style="text-shadow: 0 1px 2px rgba(0,0,0,0.45);">${Math.round(s.percentage)}%</text>`
+            : "";
+
+          return `${shapeEl}${labelEl}`;
+        }).join("");
+
+        const legendHtml = pieData.slices.map((s) => {
+          const othersBadge = s.isOthers && s.groupedCount > 1
+            ? ` <span class="text-[10px] text-slate-400">(${s.groupedCount})</span>`
+            : "";
+          return `
+            <button type="button" data-slice-idx="${s.index}"
+              class="dash-pie-legend-item w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 shadow-sm" style="background-color: ${s.color};"></span>
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200 truncate" title="${escapeHtml(s.category)}">${escapeHtml(s.category)}${othersBadge}</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0 tabular-nums">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${formatMoney(s.amount)}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 min-w-[38px] text-center">${s.percentage}%</span>
+              </div>
+            </button>
           `;
         }).join("");
+
+        catDistEl.innerHTML = `
+          <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+            <div class="flex flex-col items-center flex-shrink-0">
+              <svg id="dash-expense-pie-chart" viewBox="0 0 220 220" class="w-44 h-44 sm:w-48 sm:h-48 drop-shadow-sm overflow-visible" role="img" aria-label="Gráfico de torta de distribución de gastos actuales">
+                ${slicesSvg}
+              </svg>
+              <div id="dash-pie-active-detail" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-center min-w-[180px] max-w-[220px]">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Total Gastos</p>
+                <p class="text-xs font-bold tabular-nums text-slate-900 dark:text-white">${formatMoney(pieData.total)}</p>
+              </div>
+            </div>
+            <div id="dash-expense-pie-legend" class="flex-1 w-full space-y-1 max-h-60 overflow-y-auto pr-0.5">
+              ${legendHtml}
+            </div>
+          </div>
+        `;
+
+        // Interactividad sincronizada entre sectores de la torta y leyenda (hover y clic/tap)
+        const sliceEls = catDistEl.querySelectorAll(".dash-pie-slice");
+        const legendEls = catDistEl.querySelectorAll(".dash-pie-legend-item");
+        const detailEl = catDistEl.querySelector("#dash-pie-active-detail");
+        let pinnedIdx = null;
+
+        const applyPieHighlight = (activeIdx) => {
+          sliceEls.forEach((el) => {
+            const idx = Number(el.getAttribute("data-slice-idx"));
+            if (activeIdx === null) {
+              el.style.opacity = "1";
+              el.style.transform = "scale(1)";
+            } else if (idx === activeIdx) {
+              el.style.opacity = "1";
+              el.style.transform = "scale(1.04)";
+            } else {
+              el.style.opacity = "0.4";
+              el.style.transform = "scale(1)";
+            }
+          });
+
+          legendEls.forEach((el) => {
+            const idx = Number(el.getAttribute("data-slice-idx"));
+            if (activeIdx !== null && idx === activeIdx) {
+              el.classList.add("bg-slate-100", "dark:bg-slate-800", "ring-1", "ring-slate-200", "dark:ring-slate-700");
+            } else {
+              el.classList.remove("bg-slate-100", "dark:bg-slate-800", "ring-1", "ring-slate-200", "dark:ring-slate-700");
+            }
+          });
+
+          if (detailEl) {
+            if (activeIdx === null) {
+              detailEl.innerHTML = `
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Total Gastos</p>
+                <p class="text-xs font-bold tabular-nums text-slate-900 dark:text-white">${formatMoney(pieData.total)}</p>
+              `;
+            } else {
+              const s = pieData.slices[activeIdx];
+              if (s) {
+                detailEl.innerHTML = `
+                  <p class="text-[10px] font-bold text-slate-700 dark:text-slate-200 truncate flex items-center justify-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${s.color};"></span>
+                    <span class="truncate">${escapeHtml(s.category)}</span>
+                  </p>
+                  <p class="text-xs font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">${formatMoney(s.amount)} <span class="text-[10px] font-semibold text-slate-400">(${s.percentage}%)</span></p>
+                `;
+              }
+            }
+          }
+        };
+
+        const bindPieTrigger = (el) => {
+          const idx = Number(el.getAttribute("data-slice-idx"));
+          el.addEventListener("mouseenter", () => applyPieHighlight(idx));
+          el.addEventListener("mouseleave", () => applyPieHighlight(pinnedIdx));
+          el.addEventListener("click", () => {
+            pinnedIdx = pinnedIdx === idx ? null : idx;
+            applyPieHighlight(pinnedIdx);
+          });
+        };
+
+        sliceEls.forEach(bindPieTrigger);
+        legendEls.forEach(bindPieTrigger);
       }
     }
 

@@ -66,6 +66,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Gráfico de Torta SVG Interactivo para Distribución de Gastos en el Dashboard (Spec 073):**
+  - **Cálculo Puro y Geometría SVG (`Calculations.calcularDatosGraficoTortaGastos` y `PALETA_GRAFICO_TORTA_GASTOS`):** Calcula los sectores circulares ordenados descendentemente (`pathD`, ángulos `0°–360°`, porcentajes a 1 decimal, coordenadas de etiqueta interna `labelX`/`labelY`, manejo exacto de categoría única 100% con `isFullCircle: true` y consolidación automática de colas largas en `"Otros gastos"` cuando superan `maxSlices = 7`).
+  - **Sustitución en el Dashboard (`assets/js/app.js`):** Reemplaza las antiguas barras horizontales de `#dash-category-distribution` por un gráfico de torta SVG sin dependencias externas (`#dash-expense-pie-chart`, 100% offline PWA), con porcentajes visibles sobre sectores amplios (`>= 8%`), indicador de detalle interactivo (`#dash-pie-active-detail`) y leyenda sincronizada (`#dash-expense-pie-legend`) con resaltado interactivo por hover y clic/tap en modo claro y oscuro.
+  - Suite TDD Red-Green en `tests/dashboard-expenses-pie-chart.test.js` (4/4 aprobadas; 365/365 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Módulo de Conciliación Bancaria con PDF de Estado de Cuenta Mensual (Spec 072):**
   - **Parser Universal de Cartolas Bancarias (`Calculations.parsearEstadoCuentaBancario`):** Extrae banco emisor, período mensual (`YYYY-MM`), saldo inicial, saldo final y lista normalizada de movimientos desde el texto reconstruido de PDFs multipágina (o texto pegado manualmente cuando el PDF tiene clave). Soporta fechas completas (`DD/MM/YYYY`, `YYYY-MM-DD`) y fechas cortas (`DD/MM`, `DD MES` resolviendo año/mes desde la cabecera o filtro), importes chilenos (`$1.234.567`) e internacionales (`1,234.56`), y distingue con precisión **Cargos (`expense`) vs Abonos (`income`)** mediante signos explícitos, seguimiento algebraico del **saldo corriente** fila a fila (`saldoAnterior - monto ≈ saldoPosterior` vs `saldoAnterior + monto ≈ saldoPosterior`) y heurísticas semánticas (`COMPRA`, `COMISIÓN`, `GIRO` vs `ABONO`, `SUELDO`, `DEPÓSITO`).
   - **Motor de Conciliación 1-a-1 (`Calculations.conciliarMovimientosBancarios`):** Empareja los movimientos del PDF contra las transacciones de la cuenta en el mes seleccionado (incluyendo transferencias salientes como cargos y transferencias recibidas usando `toAmount`/`amount` como abonos). Prioriza coincidencias exactas (misma fecha, monto y tipo) y luego tolera desfases bancarios configurables (`0`, `±3` o `±5` días), evitando duplicados y separando limpiamente `conciliados`, `soloEnBanco` (faltantes), `soloEnApp` (no reflejados o duplicados) y KPIs (`porcentajeConciliacion`, `diferenciaNeta`).
@@ -486,6 +491,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-26 — Spec 073: Gráfico de Torta SVG Interactivo para Distribución de Gastos en el Dashboard (SDD):**
+  - Creada especificación formal `specs/073-dashboard-expenses-pie-chart/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/dashboard-expenses-pie-chart.test.js` (4 pruebas unitarias cubriendo cobertura exacta de 360° y paths SVG, caso de 1 sola categoría 100%, estado vacío, consolidación de colas en `"Otros gastos"` e integración en `renderDashboard`, alcanzando 365/365 pruebas totales en verde).
+  - Actualizado `assets/js/financeCalculations.js`: Añadidas `PALETA_GRAFICO_TORTA_GASTOS` y `calcularDatosGraficoTortaGastos()`.
+  - Actualizado `assets/js/app.js`: Sustituida la lista de barras horizontales de `#dash-category-distribution` en `renderDashboard()` por el gráfico de torta SVG interactivo `#dash-expense-pie-chart`, panel de detalle `#dash-pie-active-detail` y leyenda sincronizada `#dash-expense-pie-legend`.
+  - Actualizado `sw.js`: Versión de caché bumped a `contapersonal-v61`.
 
 - **2026-12-21 — Spec 072 (Ajuste UX): Conciliación Bancaria Integrada Dentro de las Opciones de Cada Cuenta (SDD):**
   - Eliminado el módulo separado de conciliación (`data-nav-view="reconciliation"`) del menú lateral en `index.html`.
