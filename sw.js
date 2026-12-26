@@ -1,5 +1,5 @@
-// sw.js — Service Worker con estrategia Network-First para soporte offline PWA
-const CACHE_NAME = "contapersonal-v62";
+// sw.js — Service Worker con estrategia Network-First estricta (inmune a caché HTTP obsoleta en iOS Safari - Spec 075)
+const CACHE_NAME = "contapersonal-v63";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -17,7 +17,13 @@ const ASSETS_TO_CACHE = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return Promise.all(
+        ASSETS_TO_CACHE.map((url) =>
+          fetch(new Request(url, { cache: "reload" }))
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      );
     }).catch(() => {
       // Ignorar fallos de caché en desarrollo
     })
@@ -27,26 +33,32 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((k) => {
-          if (k !== CACHE_NAME) return caches.delete(k);
-        })
-      );
-    })
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((k) => {
+            if (k !== CACHE_NAME) return caches.delete(k);
+            return null;
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Estrategia Network-First: intenta cargar siempre la última versión de la red.
-// Si no hay conexión o falla la red, recurre a la copia offline en caché.
+// Estrategia Network-First estricta con revalidación HTTP (cache: "no-cache"):
+// Evita que iOS Safari/PWA devuelva versiones obsoletas desde caché HTTP de disco.
+// Si no hay conexión, recurre a la copia offline en caché (ignorando ?v=).
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) {
     return;
   }
 
+  const isNavigate = e.request.mode === "navigate";
+  const networkReq = new Request(e.request.url, { cache: "no-cache" });
+
   e.respondWith(
-    fetch(e.request)
+    fetch(networkReq)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const clone = networkResponse.clone();
@@ -54,7 +66,12 @@ self.addEventListener("fetch", (e) => {
         }
         return networkResponse;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() =>
+        caches.match(e.request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (isNavigate) return caches.match("./index.html", { ignoreSearch: true });
+          return undefined;
+        })
+      )
   );
 });
-

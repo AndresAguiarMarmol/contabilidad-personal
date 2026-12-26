@@ -2642,10 +2642,60 @@
   }
 
   // ========================================================
+  // Auto-reparación defensiva del contenedor de movimientos si iOS carga un index.html cacheado con <TBODY> (Spec 075)
+  function ensureUnifiedTransactionsContainer() {
+    let container = document.getElementById("transactions-table-body");
+    if (!container) return null;
+    if (container.tagName === "TBODY") {
+      const table = container.closest("table");
+      const scrollWrap = table ? (table.parentElement || table) : container.parentElement;
+      const card = scrollWrap ? scrollWrap.parentElement : null;
+      if (card) {
+        card.innerHTML = `
+          <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span class="uppercase tracking-wider text-[10px] text-slate-400 mr-1">Ordenar por:</span>
+            <button type="button" id="th-tx-sort-date" data-sort-field="date" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer select-none whitespace-nowrap">
+              <span>Fecha</span><span id="tx-sort-date-indicator" data-sort-indicator="date" class="text-emerald-600 dark:text-emerald-400 font-bold">↓</span>
+            </button>
+            <button type="button" id="th-tx-sort-category" data-sort-field="category" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer select-none whitespace-nowrap">
+              <span>Categoría</span><span data-sort-indicator="category" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+            </button>
+            <button type="button" id="th-tx-sort-account" data-sort-field="account" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer select-none whitespace-nowrap">
+              <span>Cuenta</span><span data-sort-indicator="account" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+            </button>
+            <button type="button" id="th-tx-sort-supplier" data-sort-field="supplier" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer select-none whitespace-nowrap">
+              <span>Proveedor / Beneficiario</span><span data-sort-indicator="supplier" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+            </button>
+            <button type="button" id="th-tx-sort-amount" data-sort-field="amount" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-colors cursor-pointer select-none whitespace-nowrap">
+              <span>Monto</span><span data-sort-indicator="amount" class="text-slate-300 dark:text-slate-600 font-bold">↕</span>
+            </button>
+          </div>
+          <div id="transactions-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+        `;
+        card.querySelectorAll("[data-sort-field]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const field = btn.getAttribute("data-sort-field") || "date";
+            const currentField = state.filters.txSortBy || "date";
+            const currentDir = state.filters.txSortOrder === "asc" ? "asc" : "desc";
+            if (currentField === field) {
+              state.filters.txSortOrder = currentDir === "asc" ? "desc" : "asc";
+            } else {
+              state.filters.txSortBy = field;
+              state.filters.txSortOrder = (field === "date" || field === "amount") ? "desc" : "asc";
+            }
+            renderTransactions();
+          });
+        });
+        container = document.getElementById("transactions-table-body");
+      }
+    }
+    return container;
+  }
+
   // RENDERIZADO 3: TRANSACCIONES
   // ========================================================
   function renderTransactions() {
-    const tbody = document.getElementById("transactions-table-body");
+    const tbody = ensureUnifiedTransactionsContainer();
     if (!tbody) return;
 
     // Actualizar selector de cuentas en filtros

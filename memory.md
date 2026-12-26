@@ -66,6 +66,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Blindaje de Actualización PWA en iOS/iPhone y Auto-Reparación de Contenedor de Movimientos (Spec 075):**
+  - **Service Worker Inmune a Caché HTTP de iOS (`sw.js` `contapersonal-v63`):** En `install` precarga cada recurso usando `new Request(url, { cache: "reload" })` para impedir que iOS Safari copie scripts/HTML antiguos desde su caché HTTP de disco al nuevo caché del SW; en `activate` ejecuta `self.clients.claim()` dentro de `e.waitUntil()`; en `fetch` usa `new Request(e.request.url, { cache: "no-cache" })` y respaldo offline `caches.match(..., { ignoreSearch: true })`.
+  - **Versionado de Activos y Auto-Recarga en iPhone (`index.html`):** Todos los scripts JS y `styles.css` llevan parámetro `?v=63`; el registro del SW usa `{ updateViaCache: 'none' }`, verifica actualizaciones al volver a primer plano (`visibilitychange`) y recarga automáticamente una sola vez (con guardia `sessionStorage`) cuando se activa un nuevo controlador (`controllerchange`).
+  - **Auto-Reparación de DOM Transitorio (`ensureUnifiedTransactionsContainer` en `assets/js/app.js`):** Si iPhone llega a ejecutar el nuevo `app.js` sobre un `index.html` cacheado con `<tbody id="transactions-table-body">`, reemplaza automáticamente la tabla antigua por el contenedor unificado `<div>` con barra ordenable antes de renderizar el Formato Anexo.
+  - **Cabeceras de Hosting (`firebase.json`):** Añadidas reglas `Cache-Control: no-cache, no-store, must-revalidate` para `/sw.js`, `/`, `/index.html`, `/assets/js/**` y `/assets/css/**`.
+  - Suite TDD Red-Green en `tests/ios-pwa-cache-busting-auto-update.test.js` (4/4 aprobadas; 372/372 pruebas totales en verde, incluida integridad sintáctica).
+
 - **Formato Unificado de Movimientos ("Formato Anexo" de 3 Líneas) en Toda la App (Spec 074):**
   - **Fecha Natural sin Desfase Horario (`Calculations.formatearFechaNaturalMovimiento`):** Extrae directamente `YYYY-MM-DD` sin desplazamiento UTC y formatea como `"21 de diciembre"` / `"27 de noviembre"` en el año actual (añadiendo `"de YYYY"` cuando pertenece a otro año) con soporte ES/EN.
   - **Estilos Semánticos y Jerarquía de 3 Líneas (`Calculations.resolverEstiloVisualMovimiento`):** Asigna deterministamente ícono Lucide y color circular de categoría (`44×44px` con insignia verde de confirmación), ubicando Categoría/Cuenta Contable (`primaryTitle`) en Línea 1 izquierda y Monto coloreado (verde ingresos, rojo negativo gastos, azul transferencias) en Línea 1 derecha con tipografía destacada (`15px–16px` bold); Cuenta financiera en Línea 2 izquierda y Fecha natural en Línea 2 derecha (`13px` muted); Proveedor/Concepto en Línea 3 izquierda y acciones discretas (PDF, editar, eliminar, menú o registrar conciliación) a la derecha (`13px` muted).
@@ -497,6 +504,14 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2026-12-26 — Spec 075: Blindaje de Actualización PWA en iOS/iPhone y Auto-Reparación de Contenedor de Movimientos (SDD):**
+  - Creada especificación formal `specs/075-ios-pwa-cache-busting-auto-update/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/ios-pwa-cache-busting-auto-update.test.js` (4 pruebas unitarias, alcanzando 372/372 pruebas totales en verde).
+  - Actualizado `sw.js` (`contapersonal-v63`): precarga con `cache: "reload"`, red Network-First con `cache: "no-cache"`, `self.clients.claim()` dentro de `e.waitUntil()` y fallback offline con `ignoreSearch: true`.
+  - Actualizado `index.html`: versionado `?v=63` en `styles.css` y scripts JS, registro SW con `updateViaCache: 'none'`, comprobación en `visibilitychange` y auto-recarga segura en `controllerchange`.
+  - Actualizado `assets/js/app.js`: añadida `ensureUnifiedTransactionsContainer()` en `renderTransactions()` para auto-reparar cualquier `<TBODY>` cacheado en iPhone.
+  - Actualizado `firebase.json`: cabeceras `Cache-Control` sin caché agresiva para `sw.js`, `index.html`, JS y CSS.
 
 - **2026-12-26 — Spec 074: Formato Unificado de Movimientos ("Formato Anexo" de 3 Líneas) en Dashboard y Todas las Vistas (SDD):**
   - Creada especificación formal `specs/074-unified-movement-row-format/spec.md` (formato EARS).
