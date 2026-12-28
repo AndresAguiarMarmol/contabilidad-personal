@@ -517,6 +517,11 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 3. Historial de cambios
 
+- **2026-12-28 — Spec 077 (Ajuste Tarjeta Itaú Corte Día 25): Configuración de Corte por Defecto y Blindaje en Sync (SDD):**
+  - Añadida `Calculations.aplicarCortePorDefectoTarjetas()` (y `normalizarDiaCalendario()`) en `assets/js/financeCalculations.js` para preconfigurar `cutoffDay = 25` en **Tarjeta Crédito Itaú** (`ACC-1795380893795-188` / `/ita[uú]/i`) cuando aún no tenía corte asignado, clasificando todos sus movimientos de Noviembre y Diciembre realizados hasta el 25 en **Antes del corte (Mes pasado)** y los posteriores al 25 en **Monto actual**.
+  - Protegido `cutoffDay` dentro de `fusionarEstadoContable()` para evitar que dispositivos con caché previa sin ese campo sobrescriban una fecha de corte válida; reforzado `loadStateFromStorage()` y `triggerAutoSync()` en `assets/js/app.js` + conteo explícito de movimientos en cada tarjeta de `#credit-card-cutoff-summary`.
+  - Suite TDD actualizada (`tests/credit-card-cutoff-billing-balances.test.js`, 6/6 aprobadas; **381/381 pruebas totales en verde**), versión PWA bumped a `v66` y publicado en GitHub + Firebase Hosting (`mi-propia-contabilidad.web.app`).
+
 - **2026-12-28 — Spec 077: Tarjetas de Crédito — Fecha de Corte, Imputación por Ciclo Mensual, Monto Actual / Monto Total y Ajuste Histórico de Saldos (SDD):**
   - Creada especificación formal `specs/077-credit-card-cutoff-billing-balances/spec.md` (formato EARS).
   - Diseñada e implementada la suite TDD Red-Green en `tests/credit-card-cutoff-billing-balances.test.js` (5 pruebas cubriendo validación/creación de `cutoffDay`, imputación mensual en Balance/Presupuestos/Filtros, cálculo exacto `Monto actual + Antes del corte = Monto total` con pagos FIFO, ajuste histórico de saldos e integración UI, alcanzando 380/380 pruebas totales en verde).

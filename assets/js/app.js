@@ -2123,14 +2123,14 @@
             <p class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${creditCorte.montoActual < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">
               ${formatMoney(creditCorte.montoActual, account.currency)}
             </p>
-            <span class="block text-[10px] text-slate-400 mt-0.5">Después del último corte (${escapeHtml(formatNaturalMovementDate(creditCorte.fechaUltimoCorte))})</span>
+            <span class="block text-[10px] text-slate-400 mt-0.5">${creditCorte.cantidadDespuesCorte} mov. después del ${escapeHtml(formatNaturalMovementDate(creditCorte.fechaUltimoCorte))}</span>
           </div>
           <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
             <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Antes del corte (Mes pasado)</span>
             <p class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${creditCorte.montoAntesCorte < 0 ? 'text-slate-800 dark:text-slate-100' : 'text-emerald-600 dark:text-emerald-400'}">
               ${formatMoney(creditCorte.montoAntesCorte, account.currency)}
             </p>
-            <span class="block text-[10px] text-slate-400 mt-0.5">Saldo acumulado hasta el último corte</span>
+            <span class="block text-[10px] text-slate-400 mt-0.5">${creditCorte.cantidadAntesCorte} mov. hasta el ${escapeHtml(formatNaturalMovementDate(creditCorte.fechaUltimoCorte))}</span>
           </div>
           <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200/70 dark:border-rose-900/60">
             <span class="block text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Monto total</span>
@@ -8467,13 +8467,24 @@
         ? Calculations.ordenarTransaccionesPorFecha(loadedTxs, "desc")
         : loadedTxs;
 
-      // Spec 077 / RF-4: Ajustar automáticamente saldos de tarjetas de crédito (y cuentas) contra el histórico de movimientos
-      if (state.accounts && state.accounts.length > 0 && Calculations && typeof Calculations.ajustarSaldosTarjetasDesdeHistorico === "function") {
-        const ajusteHistorico = Calculations.ajustarSaldosTarjetasDesdeHistorico(state.accounts, state.transactions);
-        const balancesChanged = JSON.stringify(ajusteHistorico.accounts.map(a => [a.id, a.initialBalance, a.currentBalance])) !==
-          JSON.stringify(state.accounts.map(a => [a.id, a.initialBalance, a.currentBalance]));
-        state.accounts = ajusteHistorico.accounts;
-        if (balancesChanged && Storage && Storage.saveAccounts) {
+      // Spec 077 / RF-4: Configurar corte por defecto (ej. Tarjeta Crédito Itaú día 25) y ajustar saldos contra el histórico
+      if (state.accounts && state.accounts.length > 0 && Calculations) {
+        let accountsMutated = false;
+        if (typeof Calculations.aplicarCortePorDefectoTarjetas === "function") {
+          const corteDef = Calculations.aplicarCortePorDefectoTarjetas(state.accounts);
+          if (corteDef.mutated) {
+            state.accounts = corteDef.accounts;
+            accountsMutated = true;
+          }
+        }
+        if (typeof Calculations.ajustarSaldosTarjetasDesdeHistorico === "function") {
+          const ajusteHistorico = Calculations.ajustarSaldosTarjetasDesdeHistorico(state.accounts, state.transactions);
+          const balancesChanged = JSON.stringify(ajusteHistorico.accounts.map(a => [a.id, a.initialBalance, a.currentBalance])) !==
+            JSON.stringify(state.accounts.map(a => [a.id, a.initialBalance, a.currentBalance]));
+          state.accounts = ajusteHistorico.accounts;
+          if (balancesChanged) accountsMutated = true;
+        }
+        if (accountsMutated && Storage && Storage.saveAccounts) {
           Storage.saveAccounts(state.accounts);
         }
       }
@@ -8721,6 +8732,18 @@
           state.accounts = res.mergedState.accounts;
           state.transactions = res.mergedState.transactions;
           state.budgets = res.mergedState.budgets;
+          if (Calculations && typeof Calculations.aplicarCortePorDefectoTarjetas === "function") {
+            const cDef = Calculations.aplicarCortePorDefectoTarjetas(state.accounts);
+            if (cDef.mutated) state.accounts = cDef.accounts;
+          }
+          if (Calculations && typeof Calculations.ajustarSaldosTarjetasDesdeHistorico === "function") {
+            state.accounts = Calculations.ajustarSaldosTarjetasDesdeHistorico(state.accounts, state.transactions).accounts;
+          }
+          if (Calculations && typeof Calculations.sincronizarPresupuestosConTransacciones === "function") {
+            state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
+          }
+          if (Storage && Storage.saveAccounts) Storage.saveAccounts(state.accounts);
+          if (Storage && Storage.saveBudgets) Storage.saveBudgets(state.budgets);
           state.goals = res.mergedState.goals;
           state.planAccounts = res.mergedState.planAccounts;
           if (res.mergedState.currencies) {

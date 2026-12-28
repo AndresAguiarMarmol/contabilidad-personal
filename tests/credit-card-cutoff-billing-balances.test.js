@@ -169,3 +169,60 @@ test("Spec 077 - UI: app.js integra campo Fecha de Corte, ficha con Monto actual
   assert.ok(appJsSource.includes("ajustarSaldosTarjetasDesdeHistorico"),
     "app.js debe ajustar automáticamente los saldos de tarjetas desde el histórico");
 });
+
+test("Spec 077 (ITAU Corte 25): movimientos de Nov/Dic previos al 25 van a 'Antes del corte', post-25 a 'Monto actual' y sync protege cutoffDay", () => {
+  assert.equal(typeof Calculations.aplicarCortePorDefectoTarjetas, "function",
+    "Calculations debe exportar aplicarCortePorDefectoTarjetas");
+
+  // 1. Migración segura: Tarjeta Credito Itau sin cutoffDay recibe día 25 automáticamente
+  const rawAccounts = [
+    { id: "ACC-1795380893795-188", name: "Tarjeta Credito Itau", type: "credit_card", currency: "CLP", initialBalance: 0, currentBalance: -65760 }
+  ];
+  const migrated = Calculations.aplicarCortePorDefectoTarjetas(rawAccounts);
+  assert.equal(migrated.mutated, true);
+  assert.equal(migrated.accounts[0].cutoffDay, 25, "Tarjeta Credito Itau debe quedar configurada con Fecha de Corte día 25");
+
+  // No debe sobreescribir si el usuario eligió otro día explícito (ej. día 28)
+  const customCard = [{ ...migrated.accounts[0], cutoffDay: 28 }];
+  const kept = Calculations.aplicarCortePorDefectoTarjetas(customCard);
+  assert.equal(kept.mutated, false);
+  assert.equal(kept.accounts[0].cutoffDay, 28);
+
+  // 2. Escenario real Nov/Dic antes del 25 + movimiento post-25 en fecha 2026-12-28
+  const itauCard = migrated.accounts[0];
+  const txsItau = [
+    { id: "I1", date: "2026-11-22T00:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 12080 },
+    { id: "I2", date: "2026-11-24T00:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 14590 },
+    { id: "I3", date: "2026-11-25T00:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 39090 },
+    { id: "I4", date: "2026-12-10T12:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 80000 },
+    { id: "I5", date: "2026-12-24T12:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 20000 },
+    { id: "I6", date: "2026-12-27T12:00:00.000Z", type: "expense", accountId: itauCard.id, amount: 15000 }
+  ];
+
+  const corte = Calculations.calcularSaldosCorteTarjeta(itauCard, txsItau, { referenceDate: "2026-12-28" });
+  assert.equal(corte.fechaUltimoCorte, "2026-12-25");
+  // Nov (65.760) + Dic antes del 25 (100.000) = -165.760 en Antes del corte
+  assert.equal(corte.montoAntesCorte, -165760);
+  assert.equal(corte.cantidadAntesCorte, 5);
+  // Post 25 (27 Dic) = -15.000 en Monto actual
+  assert.equal(corte.montoActual, -15000);
+  assert.equal(corte.cantidadDespuesCorte, 1);
+  // Monto total = -180.760
+  assert.equal(corte.montoTotal, -180760);
+
+  // 3. fusionarEstadoContable NO debe perder cutoffDay=25 si el remoto viene de un cliente anterior sin esa propiedad
+  const localState = {
+    accounts: [{ ...itauCard, cutoffDay: 25, updatedAt: "2026-12-28T13:00:00.000Z" }],
+    transactions: txsItau,
+    budgets: [], goals: [], planAccounts: []
+  };
+  const remoteOlderSchema = {
+    accounts: [{ id: itauCard.id, name: itauCard.name, type: "credit_card", currency: "CLP", initialBalance: 0, currentBalance: -180760, updatedAt: "2026-12-28T13:05:00.000Z" }],
+    transactions: txsItau,
+    budgets: [], goals: [], planAccounts: []
+  };
+  const merged = Calculations.fusionarEstadoContable(localState, remoteOlderSchema);
+  const mergedItau = merged.mergedState.accounts.find(a => a.id === itauCard.id);
+  assert.equal(mergedItau.cutoffDay, 25, "fusionarEstadoContable debe preservar cutoffDay=25 cuando el otro extremo no trae el campo");
+  assert.equal(mergedItau.currentBalance, -180760, "El saldo total debe cuadrar exactamente con el histórico");
+});

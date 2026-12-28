@@ -3132,12 +3132,23 @@
             resolved = { ...a, ...existing };
           }
         }
+        // Proteger cutoffDay ante clientes antiguos sin la propiedad (Spec 077)
+        const resolvedCut = parseInt(resolved.cutoffDay, 10);
+        if (resolved.type === "credit_card" && !(Number.isInteger(resolvedCut) && resolvedCut >= 1 && resolvedCut <= 31)) {
+          const fallbackCut = [existing.cutoffDay, a.cutoffDay]
+            .map(v => parseInt(v, 10))
+            .find(n => Number.isInteger(n) && n >= 1 && n <= 31);
+          if (fallbackCut && (resolved.cutoffDay === undefined || (existing.cutoffDay === undefined || a.cutoffDay === undefined))) {
+            resolved.cutoffDay = fallbackCut;
+          }
+        }
         accMap.set(a.id, resolved);
       }
     });
 
-    // Recalcular contablemente el balance actual (currentBalance) de cada cuenta (Spec 025 & Spec 035)
-    const mergedAccounts = recalcularBalancesCuentas(Array.from(accMap.values()), mergedTransactions);
+    // Aplicar configuración por defecto de corte si aplica y recalcular balance histórico exacto (Spec 025, Spec 035 & Spec 077)
+    const syncedAccBase = aplicarCortePorDefectoTarjetas(Array.from(accMap.values())).accounts;
+    const mergedAccounts = ajustarSaldosTarjetasDesdeHistorico(syncedAccBase, mergedTransactions).accounts;
 
     // 3. Fusionar presupuestos con resolución temporal LWW (Spec 035)
     let hasBudgetsUpdated = false;
@@ -5633,9 +5644,54 @@
    * @param {Array<Object>} [accounts=[]]
    * @returns {string} "YYYY-MM" o ""
    */
+  function normalizarDiaCalendario(rawDate) {
+    if (!rawDate) return "";
+    const str = String(rawDate).trim();
+    const iso = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) {
+      return `${iso[1]}-${String(iso[2]).padStart(2, "0")}-${String(iso[3]).padStart(2, "0")}`;
+    }
+    const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (dmy) {
+      return `${dmy[3]}-${String(dmy[2]).padStart(2, "0")}-${String(dmy[1]).padStart(2, "0")}`;
+    }
+    return str.slice(0, 10);
+  }
+
+  /**
+   * Asigna la fecha de corte conocida por defecto para tarjetas que aún no tienen `cutoffDay`
+   * configurado (ej. Tarjeta Crédito Itaú -> día 25), sin sobrescribir cambios manuales del usuario (Spec 077).
+   * @param {Array<Object>} accounts
+   * @returns {{ accounts: Array<Object>, mutated: boolean }}
+   */
+  function aplicarCortePorDefectoTarjetas(accounts = []) {
+    if (!Array.isArray(accounts)) return { accounts: [], mutated: false };
+    let mutated = false;
+    const updated = accounts.map((acc) => {
+      if (!acc || typeof acc !== "object") return acc;
+      if (acc.type === "credit_card") {
+        const hasValidCutoff = Number.isInteger(parseInt(acc.cutoffDay, 10)) &&
+          parseInt(acc.cutoffDay, 10) >= 1 &&
+          parseInt(acc.cutoffDay, 10) <= 31;
+        const isItauCard = acc.id === "ACC-1795380893795-188" || /ita[uú]/i.test(String(acc.name || ""));
+        if (!hasValidCutoff && isItauCard) {
+          mutated = true;
+          return {
+            ...acc,
+            cutoffDay: 25,
+            updatedAt: acc.updatedAt || new Date().toISOString()
+          };
+        }
+      }
+      return acc;
+    });
+    return { accounts: updated, mutated };
+  }
+
   function obtenerMesImputacionMovimiento(tx, accounts = []) {
     if (!tx || !tx.date) return "";
-    const match = String(tx.date).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const normDay = normalizarDiaCalendario(tx.date);
+    const match = normDay.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!match) return String(tx.date).slice(0, 7);
 
     const year = parseInt(match[1], 10);
@@ -5720,7 +5776,7 @@
     if (accId) {
       txs.forEach((tx) => {
         if (!tx || typeof tx !== "object") return;
-        const txDate = String(tx.date || "").slice(0, 10);
+        const txDate = normalizarDiaCalendario(tx.date);
         const amt = Number(tx.amount || 0);
         let delta = 0;
 
@@ -5840,6 +5896,7 @@
     resolverEstiloVisualMovimiento,
     calcularSerieSaldoCuentaUltimosDias,
     obtenerMesImputacionMovimiento,
+    aplicarCortePorDefectoTarjetas,
     calcularSaldosCorteTarjeta,
     ajustarSaldosTarjetasDesdeHistorico,
     calcularEjecucionPresupuesto,
