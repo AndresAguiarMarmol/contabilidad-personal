@@ -209,11 +209,14 @@
   }
 
   /**
-   * Calcula los totales de ingresos, gastos, saldo neto y tasa de ahorro
+   * Calcula los totales de ingresos, gastos, saldo neto y tasa de ahorro.
+   * Si se recibe `options = { accounts, month }` (Spec 077), filtra por el mes de imputación
+   * respetando la fecha de corte de cada tarjeta de crédito.
    * @param {Array} transactions 
+   * @param {Object|null} [options=null] { accounts?: Array, month?: string }
    * @returns {{ income: number, expense: number, netSavings: number, savingsRate: number, categoryExpenses: Object }}
    */
-  function calcularBalanceMes(transactions) {
+  function calcularBalanceMes(transactions, options = null) {
     let income = 0;
     let expense = 0;
     const categoryExpenses = {};
@@ -222,7 +225,14 @@
       return { income: 0, expense: 0, netSavings: 0, savingsRate: 0, categoryExpenses: {} };
     }
 
+    const filterMonth = options && options.month ? String(options.month).slice(0, 7) : "";
+    const accountsForCutoff = options && Array.isArray(options.accounts) ? options.accounts : [];
+
     transactions.forEach((tx) => {
+      if (filterMonth) {
+        const txMonth = obtenerMesImputacionMovimiento(tx, accountsForCutoff);
+        if (txMonth !== filterMonth) return;
+      }
       const amt = Number(tx.amount) || 0;
       if (tx.type === "income") {
         income += amt;
@@ -1430,11 +1440,18 @@
       return { valida: false, error: "Tipo de cuenta no soportado. Selecciona un tipo válido." };
     }
 
+    if (datos.cutoffDay !== undefined && datos.cutoffDay !== null && String(datos.cutoffDay).trim() !== "") {
+      const cutNum = Number(datos.cutoffDay);
+      if (!Number.isInteger(cutNum) || cutNum < 1 || cutNum > 31) {
+        return { valida: false, error: "La fecha de corte debe ser un día válido entre 1 y 31." };
+      }
+    }
+
     return { valida: true };
   }
 
   /**
-   * Construye un objeto Account normalizado con valores por defecto (Spec 003 / RF-3, RF-4)
+   * Construye un objeto Account normalizado con valores por defecto (Spec 003 / RF-3, RF-4 & Spec 077)
    * @param {Object} datos 
    * @returns {Object} Objeto Account
    */
@@ -1448,6 +1465,14 @@
       balance = -Math.abs(balance);
     }
 
+    let normalizedCutoffDay = null;
+    if (type === "credit_card" && datos.cutoffDay !== undefined && datos.cutoffDay !== null && String(datos.cutoffDay).trim() !== "") {
+      const parsedCut = parseInt(datos.cutoffDay, 10);
+      if (Number.isInteger(parsedCut) && parsedCut >= 1 && parsedCut <= 31) {
+        normalizedCutoffDay = parsedCut;
+      }
+    }
+
     return {
       id: datos.id || `ACC-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       name: (datos.name || "Nueva Cuenta").trim(),
@@ -1457,6 +1482,7 @@
       currency: datos.currency || "CLP",
       color: datos.color || defaultConfig.color,
       icon: datos.icon || defaultConfig.icon,
+      cutoffDay: normalizedCutoffDay,
       isExcludedFromTotal: Boolean(datos.isExcludedFromTotal),
       updatedAt: datos.updatedAt || new Date().toISOString()
     };
@@ -1602,14 +1628,20 @@
    * @param {string} month YYYY-MM
    * @returns {number}
    */
-  function calcularGastoCategoriaMes(transactions, category, month) {
+  function calcularGastoCategoriaMes(transactions, category, month, accounts = []) {
     if (!Array.isArray(transactions) || !category) return 0;
     const mesPrefijo = month ? String(month).slice(0, 7) : "";
+    const accList = Array.isArray(accounts) ? accounts : [];
 
     let total = 0;
     transactions.forEach(tx => {
       if (tx.type !== "expense") return;
-      if (mesPrefijo && tx.date && !tx.date.startsWith(mesPrefijo)) return;
+      if (mesPrefijo && tx.date) {
+        const txMonth = accList.length > 0
+          ? obtenerMesImputacionMovimiento(tx, accList)
+          : String(tx.date).slice(0, 7);
+        if (txMonth !== mesPrefijo) return;
+      }
 
       if (tx.isSplit && Array.isArray(tx.splitLines)) {
         tx.splitLines.forEach(line => {
@@ -1628,15 +1660,16 @@
   }
 
   /**
-   * Sincroniza los montos gastados de una lista de presupuestos a partir de las transacciones (Spec 005 / RF-3)
+   * Sincroniza los montos gastados de una lista de presupuestos a partir de las transacciones (Spec 005 / RF-3 & Spec 077)
    * @param {Array} budgets 
    * @param {Array} transactions 
+   * @param {Array} [accounts=[]] Cuentas para respetar fechas de corte de tarjetas de crédito
    * @returns {Array} Nueva lista de presupuestos con spentAmount actualizado
    */
-  function sincronizarPresupuestosConTransacciones(budgets, transactions) {
+  function sincronizarPresupuestosConTransacciones(budgets, transactions, accounts = []) {
     if (!Array.isArray(budgets)) return [];
     return budgets.map(b => {
-      const gasto = calcularGastoCategoriaMes(transactions, b.category, b.month);
+      const gasto = calcularGastoCategoriaMes(transactions, b.category, b.month, accounts);
       return {
         ...b,
         spentAmount: gasto
@@ -2011,13 +2044,16 @@
         }
       }
 
-      // Filtro por rango de fechas
+      // Filtro por rango de fechas (respetando fecha de corte de tarjetas de crédito - Spec 077)
       if (dateRange && dateRange !== "all") {
         const txDateStr = (tx.date || "").slice(0, 10);
+        const txEffectiveMonth = accounts.length > 0
+          ? obtenerMesImputacionMovimiento(tx, accounts)
+          : txDateStr.slice(0, 7);
         if (dateRange === "current_month") {
-          if (!tx.date || !tx.date.startsWith(currentMonthPrefix)) return false;
+          if (!tx.date || txEffectiveMonth !== currentMonthPrefix) return false;
         } else if (dateRange === "last_month") {
-          if (!tx.date || !tx.date.startsWith(prevMonthPrefix)) return false;
+          if (!tx.date || txEffectiveMonth !== prevMonthPrefix) return false;
         } else if (dateRange === "last_3_months") {
           if (!tx.date || new Date(tx.date) < ninetyDaysAgo) return false;
         } else if (dateRange === "custom") {
@@ -2327,6 +2363,13 @@
       const num = Number(rawBal);
       if (isNaN(num) || !isFinite(num)) {
         return { valida: false, error: "El saldo inicial debe ser un número válido." };
+      }
+    }
+
+    if (datosCuenta.cutoffDay !== undefined && datosCuenta.cutoffDay !== null && String(datosCuenta.cutoffDay).trim() !== "") {
+      const cutNum = Number(datosCuenta.cutoffDay);
+      if (!Number.isInteger(cutNum) || cutNum < 1 || cutNum > 31) {
+        return { valida: false, error: "La fecha de corte debe ser un día válido entre 1 y 31." };
       }
     }
 
@@ -3733,10 +3776,22 @@
     const txList = Array.isArray(transactions) ? transactions : [];
     const startDate = options.startDate ? String(options.startDate).slice(0, 10) : "";
     const endDate = options.endDate ? String(options.endDate).slice(0, 10) : "";
+    const accountsForCutoff = Array.isArray(options.accounts) ? options.accounts : [];
+    const isSingleMonthRange = Boolean(
+      startDate && endDate &&
+      startDate.slice(0, 7) === endDate.slice(0, 7) &&
+      startDate.endsWith("-01") &&
+      parseInt(endDate.slice(8, 10), 10) >= 28
+    );
+    const targetMonth = isSingleMonthRange ? startDate.slice(0, 7) : "";
 
     const txFiltradas = txList.filter(tx => {
       if (tx.type === "transfer") return false;
       const txDate = String(tx.date || "").slice(0, 10);
+      if (isSingleMonthRange && accountsForCutoff.length > 0) {
+        const effMonth = obtenerMesImputacionMovimiento(tx, accountsForCutoff);
+        return effMonth === targetMonth;
+      }
       if (startDate && txDate < startDate) return false;
       if (endDate && txDate > endDate) return false;
       return true;
@@ -5554,6 +5609,227 @@
     };
   }
 
+  // ========================================================
+  // SPEC 077: TARJETAS DE CRÉDITO — FECHA DE CORTE, IMPUTACIÓN MENSUAL Y AJUSTE HISTÓRICO
+  // ========================================================
+  function obtenerDiasEnMes(year, month1Based) {
+    return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+  }
+
+  function formatearAnioMes(year, month1Based) {
+    return `${year}-${String(month1Based).padStart(2, "0")}`;
+  }
+
+  function formatearFechaISO(year, month1Based, day) {
+    return `${year}-${String(month1Based).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+
+  /**
+   * Determina el mes contable / de facturación ("YYYY-MM") al que corresponde un movimiento,
+   * respetando la fecha de corte (`cutoffDay`) si pertenece a una tarjeta de crédito (Spec 077 / RF-2).
+   * - Compras en día <= corte: pertenecen al mes actual.
+   * - Compras en día > corte: se imputan al mes siguiente.
+   * @param {Object} tx
+   * @param {Array<Object>} [accounts=[]]
+   * @returns {string} "YYYY-MM" o ""
+   */
+  function obtenerMesImputacionMovimiento(tx, accounts = []) {
+    if (!tx || !tx.date) return "";
+    const match = String(tx.date).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return String(tx.date).slice(0, 7);
+
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10);
+    const day = parseInt(match[3], 10);
+
+    if (tx.type === "transfer") {
+      return formatearAnioMes(year, month);
+    }
+
+    const accList = Array.isArray(accounts) ? accounts : [];
+    const acc = accList.find(a => a && a.id === tx.accountId);
+    const cutoffDay = acc && acc.type === "credit_card" ? parseInt(acc.cutoffDay, 10) : NaN;
+
+    if (Number.isInteger(cutoffDay) && cutoffDay >= 1 && cutoffDay <= 31) {
+      const effectiveCutoff = Math.min(cutoffDay, obtenerDiasEnMes(year, month));
+      if (day > effectiveCutoff) {
+        const nextMonth = month === 12 ? 1 : month + 1;
+        const nextYear = month === 12 ? year + 1 : year;
+        return formatearAnioMes(nextYear, nextMonth);
+      }
+    }
+
+    return formatearAnioMes(year, month);
+  }
+
+  /**
+   * Calcula para una Tarjeta de Crédito:
+   * - fechaUltimoCorte y fechaProximoCorte según cutoffDay (1..31)
+   * - montoActual: saldo neto generado DESPUÉS del último corte (ciclo abierto actual)
+   * - montoAntesCorte: saldo pendiente ANTES o EN el último corte (mes pasado / facturado)
+   * - montoTotal: sumatoria exacta de montoActual + montoAntesCorte (= saldo histórico de la tarjeta)
+   * Los pagos/abonos posteriores al corte cancelan primero la deuda previa al corte (orden FIFO).
+   * @param {Object} account
+   * @param {Array<Object>} [transactions=[]]
+   * @param {Object} [options={}] { referenceDate?: string }
+   */
+  function calcularSaldosCorteTarjeta(account, transactions = [], options = {}) {
+    const currency = account?.currency || "CLP";
+    const refRaw = (options.referenceDate && /^\d{4}-\d{2}-\d{2}/.test(String(options.referenceDate)))
+      ? String(options.referenceDate).slice(0, 10)
+      : obtenerFechaLocalISO();
+    const [ry, rm, rd] = refRaw.split("-").map(Number);
+
+    const parsedCut = parseInt(account?.cutoffDay, 10);
+    const hasCutoffDay = Number.isInteger(parsedCut) && parsedCut >= 1 && parsedCut <= 31;
+
+    let fechaUltimoCorte = "";
+    let fechaProximoCorte = "";
+
+    if (hasCutoffDay) {
+      const effCurrent = Math.min(parsedCut, obtenerDiasEnMes(ry, rm));
+      if (rd >= effCurrent) {
+        fechaUltimoCorte = formatearFechaISO(ry, rm, effCurrent);
+        const ny = rm === 12 ? ry + 1 : ry;
+        const nm = rm === 12 ? 1 : rm + 1;
+        fechaProximoCorte = formatearFechaISO(ny, nm, Math.min(parsedCut, obtenerDiasEnMes(ny, nm)));
+      } else {
+        const py = rm === 1 ? ry - 1 : ry;
+        const pm = rm === 1 ? 12 : rm - 1;
+        fechaUltimoCorte = formatearFechaISO(py, pm, Math.min(parsedCut, obtenerDiasEnMes(py, pm)));
+        fechaProximoCorte = formatearFechaISO(ry, rm, effCurrent);
+      }
+    } else {
+      // Sin fecha de corte configurada: toma fin del mes anterior como último corte
+      const py = rm === 1 ? ry - 1 : ry;
+      const pm = rm === 1 ? 12 : rm - 1;
+      fechaUltimoCorte = formatearFechaISO(py, pm, obtenerDiasEnMes(py, pm));
+      fechaProximoCorte = formatearFechaISO(ry, rm, obtenerDiasEnMes(ry, rm));
+    }
+
+    const baseInitial = normalizarSaldoInicialCuenta(account?.type || "credit_card", account?.initialBalance || 0);
+    let preCutoffNet = baseInitial;
+    let postCutoffCharges = 0;
+    let postCutoffPayments = 0;
+    let cantidadAntesCorte = 0;
+    let cantidadDespuesCorte = 0;
+
+    const accId = account?.id;
+    const txs = Array.isArray(transactions) ? transactions : [];
+
+    if (accId) {
+      txs.forEach((tx) => {
+        if (!tx || typeof tx !== "object") return;
+        const txDate = String(tx.date || "").slice(0, 10);
+        const amt = Number(tx.amount || 0);
+        let delta = 0;
+
+        if (tx.isSplit && Array.isArray(tx.splitLines)) {
+          if (tx.accountId === accId) delta -= amt;
+          tx.splitLines.forEach((line) => {
+            if (line && line.targetAccountId === accId) {
+              delta += Number(line.amount || 0);
+            }
+          });
+        } else if (tx.type === "expense" && tx.accountId === accId) {
+          delta -= amt;
+        } else if (tx.type === "income" && tx.accountId === accId) {
+          delta += amt;
+        } else if (tx.type === "transfer") {
+          if (tx.accountId === accId) delta -= amt;
+          if (tx.toAccountId === accId) {
+            const credited = tx.toAmount !== undefined && tx.toAmount !== null && !isNaN(Number(tx.toAmount))
+              ? Number(tx.toAmount)
+              : amt;
+            delta += credited;
+          }
+        }
+
+        if (delta === 0) return;
+
+        if (!txDate || txDate <= fechaUltimoCorte) {
+          preCutoffNet += delta;
+          cantidadAntesCorte++;
+        } else {
+          if (delta < 0) {
+            postCutoffCharges += delta;
+          } else {
+            postCutoffPayments += delta;
+          }
+          cantidadDespuesCorte++;
+        }
+      });
+    }
+
+    // Aplicar abonos/pagos posteriores al corte primero a la deuda cerrada antes del corte (FIFO)
+    const unpaidPreDebt = preCutoffNet < 0 ? -preCutoffNet : 0;
+    const appliedToPre = Math.min(postCutoffPayments, unpaidPreDebt);
+    const remainingPostPayments = postCutoffPayments - appliedToPre;
+
+    const montoAntesCorte = normalizarMontoMoneda(preCutoffNet + appliedToPre, currency);
+    const montoActual = normalizarMontoMoneda(postCutoffCharges + remainingPostPayments, currency);
+    const montoTotal = normalizarMontoMoneda(montoAntesCorte + montoActual, currency);
+
+    return {
+      hasCutoffDay,
+      cutoffDay: hasCutoffDay ? parsedCut : null,
+      fechaUltimoCorte,
+      fechaProximoCorte,
+      montoAntesCorte,
+      montoActual,
+      montoTotal,
+      cantidadAntesCorte,
+      cantidadDespuesCorte
+    };
+  }
+
+  /**
+   * Ajusta y sanea los saldos de todas las cuentas (especialmente tarjetas de crédito)
+   * de acuerdo con su saldo inicial normalizado y el histórico completo de movimientos (Spec 077 / RF-4).
+   * @param {Array<Object>} accounts
+   * @param {Array<Object>} transactions
+   * @returns {{ accounts: Array<Object>, adjustedCount: number, changes: Array<Object> }}
+   */
+  function ajustarSaldosTarjetasDesdeHistorico(accounts = [], transactions = []) {
+    if (!Array.isArray(accounts)) return { accounts: [], adjustedCount: 0, changes: [] };
+
+    const normalized = accounts.map((acc) => {
+      if (!acc || typeof acc !== "object") return acc;
+      if (acc.type === "credit_card") {
+        const normInit = normalizarSaldoInicialCuenta("credit_card", acc.initialBalance || 0);
+        return { ...acc, initialBalance: normInit };
+      }
+      return { ...acc };
+    });
+
+    const recalculated = recalcularBalancesCuentas(normalized, transactions);
+    const changes = [];
+
+    recalculated.forEach((rec, idx) => {
+      const orig = accounts[idx];
+      if (!orig || !rec) return;
+      const balDiff = Math.abs(Number(rec.currentBalance || 0) - Number(orig.currentBalance || 0));
+      const initDiff = Math.abs(Number(rec.initialBalance || 0) - Number(orig.initialBalance || 0));
+      if (balDiff > 1e-8 || initDiff > 1e-8) {
+        if (orig.type === "credit_card") {
+          changes.push({
+            id: rec.id,
+            name: rec.name,
+            previousBalance: Number(orig.currentBalance || 0),
+            newBalance: Number(rec.currentBalance || 0)
+          });
+        }
+        rec.updatedAt = new Date().toISOString();
+      }
+    });
+
+    return {
+      accounts: recalculated,
+      adjustedCount: changes.length,
+      changes
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
     calcularPatrimonioNeto,
@@ -5563,6 +5839,9 @@
     formatearFechaNaturalMovimiento,
     resolverEstiloVisualMovimiento,
     calcularSerieSaldoCuentaUltimosDias,
+    obtenerMesImputacionMovimiento,
+    calcularSaldosCorteTarjeta,
+    ajustarSaldosTarjetasDesdeHistorico,
     calcularEjecucionPresupuesto,
     validarTransaccion,
     aplicarTransaccionEnCuentas,

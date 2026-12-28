@@ -1262,6 +1262,15 @@
     return formatDate(isoStr);
   }
 
+  function formatBillingMonthShort(ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(String(ym))) return "";
+    const [y, m] = String(ym).split("-").map(Number);
+    const months = state.language === "en"
+      ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+      : ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    return `${months[(m || 1) - 1] || m} ${y}`;
+  }
+
   function renderUnifiedMovementRowHtml(tx, options = {}) {
     const contextAccount = options.contextAccount || null;
     const isSplit = Boolean(tx.isSplit && Array.isArray(tx.splitLines) && tx.splitLines.length > 0);
@@ -1303,7 +1312,15 @@
     const splitBadgeHtml = isSplit
       ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 align-middle">Split (${tx.splitLines.length})</span>`
       : "";
-    const statusBadgeHtml = options.statusBadgeHtml || "";
+    let billingCycleBadgeHtml = "";
+    if (!options.statusBadgeHtml && originAcc && originAcc.type === "credit_card" && originAcc.cutoffDay && tx.type !== "transfer" && tx.date && Calculations && typeof Calculations.obtenerMesImputacionMovimiento === "function") {
+      const imputedMonth = Calculations.obtenerMesImputacionMovimiento(tx, state.accounts);
+      const rawMonth = String(tx.date).slice(0, 7);
+      if (imputedMonth && rawMonth && imputedMonth !== rawMonth) {
+        billingCycleBadgeHtml = `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100/90 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 align-middle" title="Imputado al ciclo ${escapeHtml(imputedMonth)} por fecha de corte día ${originAcc.cutoffDay}">Ciclo ${escapeHtml(formatBillingMonthShort(imputedMonth))}</span>`;
+      }
+    }
+    const statusBadgeHtml = `${billingCycleBadgeHtml}${options.statusBadgeHtml || ""}`;
 
     const pdfBtnHtml = (options.showPdfButton && tx.invoicePdf)
       ? `<button type="button" class="btn-view-invoice inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200/80 dark:border-rose-800/80 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Ver comprobante PDF">
@@ -1429,8 +1446,12 @@
     if (netWorthEl) netWorthEl.textContent = formatMoney(netWorthData.netWorth);
     if (assetsEl) assetsEl.textContent = `Activos: ${formatMoney(netWorthData.assets)} · Deudas: ${formatMoney(netWorthData.liabilities)}`;
 
+    const currentMonthIso = (Calculations && typeof Calculations.obtenerFechaLocalISO === "function")
+      ? Calculations.obtenerFechaLocalISO().slice(0, 7)
+      : new Date().toISOString().slice(0, 7);
+
     const balanceData = Calculations
-      ? Calculations.calcularBalanceMes(state.transactions)
+      ? Calculations.calcularBalanceMes(state.transactions, { accounts: state.accounts, month: currentMonthIso })
       : { income: 0, expense: 0, netSavings: 0, savingsRate: 0, categoryExpenses: {} };
 
     const incomeEl = document.getElementById("dash-month-income");
@@ -1748,6 +1769,50 @@
         credit_card: "Tarjeta de Crédito"
       };
 
+      const corteInfo = (isCredit && Calculations && typeof Calculations.calcularSaldosCorteTarjeta === "function")
+        ? Calculations.calcularSaldosCorteTarjeta(acc, state.transactions)
+        : null;
+
+      const cutoffBadgeHtml = (isCredit && acc.cutoffDay)
+        ? `<span class="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 whitespace-nowrap" title="Fecha de corte mensual">Corte día ${acc.cutoffDay}</span>`
+        : "";
+
+      const balanceBlockHtml = isCredit && corteInfo
+        ? `
+          <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="min-w-0">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 block truncate" title="Movimientos después del último corte (${escapeHtml(corteInfo.fechaUltimoCorte)})">Monto actual:</span>
+                <p class="text-xs sm:text-sm font-bold tabular-nums truncate ${corteInfo.montoActual < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}">${formatMoney(corteInfo.montoActual, acc.currency)}</p>
+              </div>
+              <div class="min-w-0 text-right">
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 block truncate" title="Saldo antes del corte (Mes pasado)">Antes del corte:</span>
+                <p class="text-xs sm:text-sm font-semibold tabular-nums truncate text-slate-600 dark:text-slate-300">${formatMoney(corteInfo.montoAntesCorte, acc.currency)}</p>
+              </div>
+            </div>
+            <div class="flex items-baseline justify-between pt-1 border-t border-slate-100/80 dark:border-slate-800/60">
+              <div class="min-w-0 pr-1">
+                <span class="text-[10px] sm:text-xs font-semibold text-slate-500 block truncate">Monto total:</span>
+                <p class="text-sm sm:text-lg font-extrabold tabular-nums truncate ${corteInfo.montoTotal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${formatMoney(corteInfo.montoTotal, acc.currency)}</p>
+              </div>
+              <span class="hidden sm:inline text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                Ver detalle →
+              </span>
+            </div>
+          </div>
+        `
+        : `
+          <div class="mt-1.5 sm:mt-2 flex items-baseline justify-between">
+            <div class="min-w-0 pr-1">
+              <span class="text-[10px] sm:text-xs text-slate-500 block truncate">Saldo disponible:</span>
+              <p class="text-sm sm:text-xl font-bold tabular-nums truncate ${balanceColor}">${formatMoney(acc.currentBalance, acc.currency)}</p>
+            </div>
+            <span class="hidden sm:inline text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+              Ver detalle →
+            </span>
+          </div>
+        `;
+
       return `
         <div data-account-id="${acc.id}" class="account-card cursor-pointer bg-white dark:bg-slate-900 p-3 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 hover:shadow-md shadow-sm flex flex-col justify-between space-y-2.5 sm:space-y-4 transition-all duration-200 group" title="Haz clic para abrir la pantalla de movimientos de ${acc.name}">
           <div class="flex items-center justify-between gap-1">
@@ -1775,16 +1840,11 @@
               <span class="truncate">${acc.name}</span>
               <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 dark:text-slate-600 group-hover:translate-x-1 group-hover:text-emerald-500 transition-all flex-shrink-0 ml-1"></i>
             </h3>
-            <p class="text-[10px] sm:text-xs text-slate-400">${acc.currency || 'CLP'}</p>
-            <div class="mt-1.5 sm:mt-2 flex items-baseline justify-between">
-              <div class="min-w-0 pr-1">
-                <span class="text-[10px] sm:text-xs text-slate-500 block truncate">${isCredit ? 'Saldo adeudado:' : 'Saldo disponible:'}</span>
-                <p class="text-sm sm:text-xl font-bold tabular-nums truncate ${balanceColor}">${formatMoney(acc.currentBalance, acc.currency)}</p>
-              </div>
-              <span class="hidden sm:inline text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                Ver detalle →
-              </span>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <p class="text-[10px] sm:text-xs text-slate-400">${acc.currency || 'CLP'}</p>
+              ${cutoffBadgeHtml}
             </div>
+            ${balanceBlockHtml}
           </div>
         </div>
       `;
@@ -2041,6 +2101,48 @@
       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
       : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300";
 
+    const creditCorte = (isCredit && Calculations && typeof Calculations.calcularSaldosCorteTarjeta === "function")
+      ? Calculations.calcularSaldosCorteTarjeta(account, state.transactions)
+      : null;
+
+    const creditCutoffStripHtml = isCredit && creditCorte ? `
+      <div id="credit-card-cutoff-summary" class="mx-4 sm:mx-5 mb-3 p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>${creditCorte.hasCutoffDay ? `Fecha de Corte: Día ${creditCorte.cutoffDay}` : "Fecha de Corte: Sin configurar (mes calendario)"}</span>
+          </div>
+          <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+            <span>Último corte: <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(formatNaturalMovementDate(creditCorte.fechaUltimoCorte))}</strong></span>
+            ${!creditCorte.hasCutoffDay ? `<button type="button" id="btn-inline-set-cutoff" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">Configurar</button>` : ""}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Monto actual</span>
+            <p class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${creditCorte.montoActual < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">
+              ${formatMoney(creditCorte.montoActual, account.currency)}
+            </p>
+            <span class="block text-[10px] text-slate-400 mt-0.5">Después del último corte (${escapeHtml(formatNaturalMovementDate(creditCorte.fechaUltimoCorte))})</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Antes del corte (Mes pasado)</span>
+            <p class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${creditCorte.montoAntesCorte < 0 ? 'text-slate-800 dark:text-slate-100' : 'text-emerald-600 dark:text-emerald-400'}">
+              ${formatMoney(creditCorte.montoAntesCorte, account.currency)}
+            </p>
+            <span class="block text-[10px] text-slate-400 mt-0.5">Saldo acumulado hasta el último corte</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200/70 dark:border-rose-900/60">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Monto total</span>
+            <p class="text-base sm:text-lg font-extrabold tabular-nums mt-0.5 ${creditCorte.montoTotal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">
+              ${formatMoney(creditCorte.montoTotal, account.currency)}
+            </p>
+            <span class="block text-[10px] text-slate-400 mt-0.5">Monto actual + Antes del corte</span>
+          </div>
+        </div>
+      </div>
+    ` : "";
+
     container.innerHTML = `
       <!-- Barra Superior: Botón Volver y Opciones Permitidas de la Cuenta -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2062,6 +2164,12 @@
             <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
             <span>Conciliar PDF</span>
           </button>
+          ${isCredit ? `
+            <button type="button" id="btn-account-recalc-balance" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-all shadow-sm active:scale-95" title="Ajustar saldo de la tarjeta según histórico de movimientos">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Ajustar Saldo</span>
+            </button>
+          ` : ""}
           <button type="button" id="btn-account-screen-new-tx" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all active:scale-95">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Nuevo Movimiento en esta Cuenta</span>
@@ -2069,7 +2177,7 @@
         </div>
       </div>
 
-      <!-- BLOQUE SUPERIOR: GRÁFICO DE SALDO DE LOS ÚLTIMOS DÍAS (SPEC 076) -->
+      <!-- BLOQUE SUPERIOR: GRÁFICO DE SALDO DE LOS ÚLTIMOS DÍAS (SPEC 076 & SPEC 077) -->
       <div id="account-balance-chart-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         <!-- Cabecera de Saldo + Selector de Días -->
         <div class="p-4 sm:p-5 pb-2 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -2083,6 +2191,7 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                   ${typeLabels[account.type] || account.type}
                 </span>
+                ${isCredit && account.cutoffDay ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">Corte día ${account.cutoffDay}</span>` : ""}
                 <span class="text-[10px] font-semibold text-slate-400">${escapeHtml(account.currency || 'CLP')}</span>
               </div>
               <div id="account-chart-hover-detail" class="mt-1 flex items-baseline gap-2.5 flex-wrap">
@@ -2100,6 +2209,9 @@
             ${rangeButtonsHtml}
           </div>
         </div>
+
+        <!-- Ficha de Facturación de Tarjeta de Crédito: Monto actual / Antes del corte / Monto total (Spec 077) -->
+        ${creditCutoffStripHtml}
 
         <!-- Gráfico SVG Interactivo de Evolución de Saldo -->
         <div class="px-3 sm:px-5 pt-1 pb-2">
@@ -2259,6 +2371,33 @@
     // Vincular botones de Editar y Eliminar de la cabecera (Spec 017 / RF-2)
     document.getElementById("btn-account-screen-edit")?.addEventListener("click", () => {
       openAccountEditModal(account.id);
+    });
+
+    document.getElementById("btn-inline-set-cutoff")?.addEventListener("click", () => {
+      openAccountEditModal(account.id);
+    });
+
+    // Ajuste explícito de saldos de tarjetas de crédito desde el histórico de movimientos (Spec 077 / RF-4)
+    document.getElementById("btn-account-recalc-balance")?.addEventListener("click", () => {
+      if (Calculations && typeof Calculations.ajustarSaldosTarjetasDesdeHistorico === "function") {
+        const res = Calculations.ajustarSaldosTarjetasDesdeHistorico(state.accounts, state.transactions);
+        state.accounts = res.accounts;
+        if (Calculations.sincronizarPresupuestosConTransacciones) {
+          state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
+        }
+        if (Storage) {
+          Storage.saveAccounts(state.accounts);
+          Storage.saveBudgets(state.budgets);
+        }
+        renderActiveView();
+        showToast(
+          res.adjustedCount > 0
+            ? `Saldos ajustados según el histórico de movimientos (${res.adjustedCount} tarjeta${res.adjustedCount > 1 ? "s" : ""} actualizada${res.adjustedCount > 1 ? "s" : ""}).`
+            : "Saldo verificado: coincide exactamente con el histórico de movimientos.",
+          "success"
+        );
+        triggerAutoSync({ notify: false });
+      }
     });
 
     document.getElementById("btn-account-screen-delete")?.addEventListener("click", () => {
@@ -2961,7 +3100,7 @@
     if (budgetsContainer) {
       // Sincronizar dinámicamente con transacciones reales del mes
       if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
-        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
         if (Storage) Storage.saveBudgets(state.budgets);
       }
 
@@ -4145,7 +4284,7 @@
       }
 
       if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
-        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
       }
 
       if (Storage) {
@@ -4257,6 +4396,7 @@
           <div class="space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Fecha *</label>
             <input type="date" id="tx-input-date" value="${today}" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <p id="tx-billing-month-hint" class="hidden text-[10px] font-semibold text-amber-700 dark:text-amber-300"></p>
           </div>
 
           <!-- Concepto / Descripción -->
@@ -4980,6 +5120,24 @@
       colCat.addEventListener("touchmove", () => { if (catTouchTimer) clearTimeout(catTouchTimer); });
     }
 
+    // Indicador dinámico del mes de facturación según fecha de corte de tarjeta de crédito (Spec 077 / RF-2)
+    const updateBillingMonthHint = () => {
+      const hintEl = document.getElementById("tx-billing-month-hint");
+      if (!hintEl) return;
+      const accId = selAccount?.value;
+      const dateStr = document.getElementById("tx-input-date")?.value || "";
+      const acc = (state.accounts || []).find(a => a.id === accId);
+      if (acc && acc.type === "credit_card" && acc.cutoffDay && selectedType !== "transfer" && dateStr && Calculations && typeof Calculations.obtenerMesImputacionMovimiento === "function") {
+        const imputed = Calculations.obtenerMesImputacionMovimiento({ date: dateStr, accountId: accId, type: selectedType }, state.accounts);
+        hintEl.textContent = `Corte día ${acc.cutoffDay} · Se cargará en ${formatBillingMonthShort(imputed)}`;
+        hintEl.classList.remove("hidden");
+      } else {
+        hintEl.classList.add("hidden");
+      }
+    };
+    document.getElementById("tx-input-date")?.addEventListener("change", updateBillingMonthHint);
+    selAccount?.addEventListener("change", updateBillingMonthHint);
+
     // Inicializar estado del tab, cuenta memorizada, medio de pago sugerido y formato de moneda
     if (selAccount && defaultAccountId) {
       selAccount.value = defaultAccountId;
@@ -4990,6 +5148,7 @@
     }
     updateFormTabs(selectedType);
     updateAmountFieldForAccount();
+    updateBillingMonthHint();
 
     if (txToEdit) {
       if (amountInput) {
@@ -5519,7 +5678,7 @@
           state.accounts = Calculations.recalcularBalancesCuentas(state.accounts, state.transactions);
         }
         if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
-          state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+          state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
         }
 
         if (Storage) {
@@ -5668,7 +5827,7 @@
         state.accounts = Calculations.recalcularBalancesCuentas(state.accounts, state.transactions);
       }
       if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
-        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
       }
 
       // Persistir todo en Storage
@@ -5753,6 +5912,16 @@
             </select>
           </div>
 
+          <!-- Fecha de Corte (solo Tarjetas de Crédito - Spec 077) -->
+          <div id="acc-cutoff-day-container" class="hidden sm:col-span-2 space-y-1 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60">
+            <label for="acc-input-cutoff-day" class="font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+              <span>Fecha de Corte (día del mes: 1 a 31)</span>
+            </label>
+            <input type="number" id="acc-input-cutoff-day" min="1" max="31" step="1" placeholder="Ej. 20" class="w-full px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <p class="text-[10px] text-amber-800/80 dark:text-amber-300/80">Los consumos realizados después de este día se imputarán automáticamente al mes siguiente y se mostrarán en "Monto actual".</p>
+          </div>
+
           <!-- Color Identificador -->
           <div class="sm:col-span-2 space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Color Identificador</label>
@@ -5789,6 +5958,7 @@
     const colorInput = document.getElementById("acc-input-color");
     const balanceHint = document.getElementById("acc-balance-hint");
     const balanceLabel = document.getElementById("acc-balance-label");
+    const cutoffContainer = document.getElementById("acc-cutoff-day-container");
 
     typeSelect?.addEventListener("change", (e) => {
       const selectedType = e.target.value;
@@ -5798,9 +5968,11 @@
       if (selectedType === "credit_card") {
         if (balanceLabel) balanceLabel.textContent = "Saldo Adeudado Inicial ($) *";
         if (balanceHint) balanceHint.textContent = "Monto adeudado actual en la tarjeta (se computará como deuda / pasivo).";
+        cutoffContainer?.classList.remove("hidden");
       } else {
         if (balanceLabel) balanceLabel.textContent = "Saldo Inicial ($) *";
         if (balanceHint) balanceHint.textContent = "Saldo con el que comienzas en esta cuenta.";
+        cutoffContainer?.classList.add("hidden");
       }
     });
 
@@ -5817,6 +5989,8 @@
       const currencyVal = document.getElementById("acc-input-currency")?.value || "CLP";
       const colorVal = document.getElementById("acc-input-color")?.value || DEFAULT_COLORS[typeVal] || "#2563eb";
       const excludeVal = Boolean(document.getElementById("acc-input-exclude")?.checked);
+      const rawCutoffVal = document.getElementById("acc-input-cutoff-day")?.value?.trim();
+      const cutoffVal = typeVal === "credit_card" && rawCutoffVal ? Number(rawCutoffVal) : null;
 
       const accountData = {
         name: nameVal,
@@ -5824,6 +5998,7 @@
         initialBalance: balanceVal,
         currency: currencyVal,
         color: colorVal,
+        cutoffDay: cutoffVal,
         isExcludedFromTotal: excludeVal
       };
 
@@ -5923,6 +6098,16 @@
             </select>
           </div>
 
+          <!-- Fecha de Corte (solo Tarjetas de Crédito - Spec 077) -->
+          <div id="acc-edit-cutoff-day-container" class="${account.type === "credit_card" ? "" : "hidden"} sm:col-span-2 space-y-1 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60">
+            <label for="acc-edit-input-cutoff-day" class="font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+              <span>Fecha de Corte (día del mes: 1 a 31)</span>
+            </label>
+            <input type="number" id="acc-edit-input-cutoff-day" min="1" max="31" step="1" value="${account.cutoffDay ?? ''}" placeholder="Ej. 20" class="w-full px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <p class="text-[10px] text-amber-800/80 dark:text-amber-300/80">Los consumos posteriores al día de corte se imputarán automáticamente al mes siguiente y se reflejarán en "Monto actual".</p>
+          </div>
+
           <!-- Color Identificador -->
           <div class="space-y-1">
             <label class="font-semibold text-slate-700 dark:text-slate-300">Color Identificador</label>
@@ -5958,15 +6143,18 @@
     const editTypeSelect = document.getElementById("acc-edit-input-type");
     const editBalanceLabel = document.getElementById("acc-edit-balance-label");
     const editBalanceHint = document.getElementById("acc-edit-balance-hint");
+    const editCutoffContainer = document.getElementById("acc-edit-cutoff-day-container");
 
     editTypeSelect?.addEventListener("change", (e) => {
       const selectedType = e.target.value;
       if (selectedType === "credit_card") {
         if (editBalanceLabel) editBalanceLabel.textContent = "Saldo Adeudado Inicial ($) *";
         if (editBalanceHint) editBalanceHint.textContent = "Monto adeudado actual en la tarjeta (se computará como deuda / pasivo).";
+        editCutoffContainer?.classList.remove("hidden");
       } else {
         if (editBalanceLabel) editBalanceLabel.textContent = "Saldo Inicial ($) *";
         if (editBalanceHint) editBalanceHint.textContent = "Capital con el que inició la cuenta.";
+        editCutoffContainer?.classList.add("hidden");
       }
     });
 
@@ -5984,6 +6172,8 @@
       const excludeVal = Boolean(document.getElementById("acc-edit-input-exclude")?.checked);
       const rawBalanceVal = document.getElementById("acc-edit-input-balance")?.value;
       const balanceVal = Number(rawBalanceVal);
+      const rawEditCutoffVal = document.getElementById("acc-edit-input-cutoff-day")?.value?.trim();
+      const editCutoffVal = typeVal === "credit_card" && rawEditCutoffVal ? Number(rawEditCutoffVal) : null;
 
       const normalizedInitialBalance = Calculations && typeof Calculations.normalizarSaldoInicialCuenta === "function"
         ? Calculations.normalizarSaldoInicialCuenta(typeVal, balanceVal)
@@ -5995,6 +6185,7 @@
         codigoContable: codeVal,
         currency: currencyVal,
         color: colorVal,
+        cutoffDay: editCutoffVal,
         isExcludedFromTotal: excludeVal,
         initialBalance: normalizedInitialBalance
       };
@@ -6013,6 +6204,7 @@
       account.type = typeVal;
       account.currency = currencyVal;
       account.color = colorVal;
+      account.cutoffDay = editCutoffVal;
       account.isExcludedFromTotal = excludeVal;
       account.initialBalance = normalizedInitialBalance;
       account.updatedAt = new Date().toISOString();
@@ -6025,6 +6217,9 @@
         state.accounts = Calculations.recalcularBalancesCuentas(state.accounts, state.transactions);
       } else {
         account.currentBalance = account.initialBalance;
+      }
+      if (Calculations && typeof Calculations.sincronizarPresupuestosConTransacciones === "function") {
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
       }
 
       // Actualizar icono según tipo
@@ -6039,6 +6234,7 @@
 
       if (Storage) {
         Storage.saveAccounts(state.accounts);
+        Storage.saveBudgets(state.budgets);
       }
 
       modal.close();
@@ -7182,7 +7378,8 @@
     const data = Calculations.generarEstadoResultados(state.transactions, catalog, {
       startDate,
       endDate,
-      currencies: state.currencies
+      currencies: state.currencies,
+      accounts: state.accounts
     });
 
     const renderFila = (codigo, nombre, monto, esIngreso = false) => `
@@ -7441,7 +7638,8 @@
       const er = Calculations.generarEstadoResultados(state.transactions, catalog, {
         startDate,
         endDate,
-        currencies: state.currencies
+        currencies: state.currencies,
+        accounts: state.accounts
       });
 
       const filas = [];
@@ -7617,7 +7815,7 @@
         state.accounts = Calculations.recalcularBalancesCuentas(state.accounts, state.transactions);
       }
       if (Calculations && Calculations.sincronizarPresupuestosConTransacciones) {
-        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions);
+        state.budgets = Calculations.sincronizarPresupuestosConTransacciones(state.budgets, state.transactions, state.accounts);
       }
       if (Storage) {
         Storage.saveAccounts(state.accounts);
@@ -8268,6 +8466,17 @@
       state.transactions = (Calculations && Calculations.ordenarTransaccionesPorFecha)
         ? Calculations.ordenarTransaccionesPorFecha(loadedTxs, "desc")
         : loadedTxs;
+
+      // Spec 077 / RF-4: Ajustar automáticamente saldos de tarjetas de crédito (y cuentas) contra el histórico de movimientos
+      if (state.accounts && state.accounts.length > 0 && Calculations && typeof Calculations.ajustarSaldosTarjetasDesdeHistorico === "function") {
+        const ajusteHistorico = Calculations.ajustarSaldosTarjetasDesdeHistorico(state.accounts, state.transactions);
+        const balancesChanged = JSON.stringify(ajusteHistorico.accounts.map(a => [a.id, a.initialBalance, a.currentBalance])) !==
+          JSON.stringify(state.accounts.map(a => [a.id, a.initialBalance, a.currentBalance]));
+        state.accounts = ajusteHistorico.accounts;
+        if (balancesChanged && Storage && Storage.saveAccounts) {
+          Storage.saveAccounts(state.accounts);
+        }
+      }
       if (state.transactions && state.transactions.length > 0) {
         let txMutated = false;
         state.transactions.forEach(t => {
