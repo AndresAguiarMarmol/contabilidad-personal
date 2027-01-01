@@ -401,7 +401,7 @@
             if (lookup && lookup.success) {
               isVerified = Boolean(lookup.emailVerified);
             }
-          } catch (e) {}
+          } catch (e) { }
 
           const session = Calculations && Calculations.extraerSesionAuth
             ? Calculations.extraerSesionAuth({ ...data, emailVerified: isVerified })
@@ -704,7 +704,7 @@
         Storage.setActiveUid(session.uid);
       }
 
-      const localState = {
+      const readFreshLocalState = () => ({
         accounts: Storage.getAccounts ? Storage.getAccounts() : [],
         transactions: Storage.getTransactions ? Storage.getTransactions() : [],
         budgets: Storage.getBudgets ? Storage.getBudgets() : [],
@@ -719,7 +719,7 @@
         deletedGoals: Storage.getDeletedGoals ? Storage.getDeletedGoals() : [],
         deletedSuppliers: Storage.getDeletedSuppliers ? Storage.getDeletedSuppliers() : [],
         licenseData: Storage.getLicenseData ? Storage.getLicenseData() : null
-      };
+      });
 
       const remoteState = await this.fetchRemoteWorkspace(config);
 
@@ -731,6 +731,9 @@
           message: `Error al contactar con Cloud Firestore: ${remoteState.message || "Fallo de conexión"}`
         };
       }
+
+      // Leer estado local FRESCO después del fetch remoto para capturar movimientos guardados mientras la red respondía (Spec 079)
+      const localState = readFreshLocalState();
 
       // Si el documento explícitamente no existe (null), inicializamos remoto con el local
       if (remoteState === null) {
@@ -788,8 +791,8 @@
         message: fusion.newTransactionsFromRemote > 0
           ? `Sincronización exitosa: ${fusion.newTransactionsFromRemote} movimiento(s) recibido(s) desde otro dispositivo.`
           : (fusion.hasChangesFromRemote
-              ? "Sincronización exitosa: saldos y datos actualizados desde la nube."
-              : "Sincronización al día con la nube.")
+            ? "Sincronización exitosa: saldos y datos actualizados desde la nube."
+            : "Sincronización al día con la nube.")
       };
     },
 

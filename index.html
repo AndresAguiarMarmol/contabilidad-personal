@@ -57,7 +57,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Estilos complementarios -->
-  <link rel="stylesheet" href="assets/css/styles.css?v=67">
+  <link rel="stylesheet" href="assets/css/styles.css?v=68">
 </head>
 
 <body
@@ -2125,20 +2125,20 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- SCRIPTS EN ORDEN SECUENCIAL UNIVERSAL (COMPATIBLE CON file:/// Y HTTP, VERSIONADO ANTI-CACHÉ iOS - SPEC 075) -->
-  <script src="assets/js/financeCalculations.js?v=67"></script>
-  <script src="assets/js/i18n.js?v=67"></script>
-  <script src="assets/js/mockData.js?v=67"></script>
-  <script src="assets/js/storage.js?v=67"></script>
-  <script src="assets/js/license.js?v=67"></script>
-  <script src="assets/js/dbAdapter.js?v=67"></script>
-  <script src="assets/js/app.js?v=67"></script>
+  <script src="assets/js/financeCalculations.js?v=68"></script>
+  <script src="assets/js/i18n.js?v=68"></script>
+  <script src="assets/js/mockData.js?v=68"></script>
+  <script src="assets/js/storage.js?v=68"></script>
+  <script src="assets/js/license.js?v=68"></script>
+  <script src="assets/js/dbAdapter.js?v=68"></script>
+  <script src="assets/js/app.js?v=68"></script>
 
   <!-- REGISTRO DEFENSIVO Y AUTO-ACTUALIZACIÓN PWA PARA iPHONE / DESKTOP (SPEC 075) -->
   <script>
     if (window.location.protocol.startsWith('http')) {
       const link = document.createElement('link');
       link.rel = 'manifest';
-      link.href = 'manifest.json?v=67';
+      link.href = 'manifest.json?v=68';
       document.head.appendChild(link);
 
       if ('serviceWorker' in navigator) {
@@ -2148,15 +2148,15 @@
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadControllerAtBoot || refreshingForSwUpdate) return;
           try {
-            if (sessionStorage.getItem('contapro_sw_reloaded_v67') === '1') return;
-            sessionStorage.setItem('contapro_sw_reloaded_v67', '1');
+            if (sessionStorage.getItem('contapro_sw_reloaded_v68') === '1') return;
+            sessionStorage.setItem('contapro_sw_reloaded_v68', '1');
           } catch (_) { }
           refreshingForSwUpdate = true;
           window.location.reload();
         });
 
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js?v=67', { updateViaCache: 'none' }).then((reg) => {
+          navigator.serviceWorker.register('./sw.js?v=68', { updateViaCache: 'none' }).then((reg) => {
             reg.update().catch(() => { });
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {

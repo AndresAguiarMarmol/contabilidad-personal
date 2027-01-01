@@ -171,10 +171,36 @@
     saveTransactions(transactions) {
       const ls = getLocalStorage();
       const key = this.resolveKey(STORAGE_KEYS.TRANSACTIONS);
-      if (ls) {
-        try {
-          ls.setItem(key, JSON.stringify(transactions));
-        } catch (e) {}
+      if (!ls) return false;
+
+      const list = Array.isArray(transactions) ? transactions : [];
+      const raw = JSON.stringify(list);
+      try {
+        ls.setItem(key, raw);
+        return true;
+      } catch (e) {
+        // Recuperación automática ante QuotaExceededError podando PDFs antiguos sin borrar transacciones (Spec 079)
+        const budgets = [
+          Math.floor(raw.length * 0.7),
+          Math.floor(raw.length * 0.45),
+          Math.floor(raw.length * 0.2),
+          0
+        ];
+        for (const maxBytes of budgets) {
+          try {
+            let compacted = list;
+            if (calculations && typeof calculations.compactarTransaccionesParaStorage === "function") {
+              compacted = calculations.compactarTransaccionesParaStorage(list, maxBytes).transactions;
+            } else {
+              compacted = list.map((t) => (t && typeof t === "object" ? { ...t, invoicePdf: null } : t));
+            }
+            ls.setItem(key, JSON.stringify(compacted));
+            return true;
+          } catch (_) {
+            // Intentar con un presupuesto más estricto
+          }
+        }
+        return false;
       }
     },
 

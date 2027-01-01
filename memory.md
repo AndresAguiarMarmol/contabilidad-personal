@@ -66,6 +66,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Blindaje Anti-Desaparición de Movimientos ante Cuota `localStorage` y Race Condition en Auto-Sync (Spec 079):**
+  - **Compactación Segura de Comprobantes PDF (`Calculations.compactarTransaccionesParaStorage` en `assets/js/financeCalculations.js`):** Cuando el peso serializado de transacciones supera el límite de `localStorage` (~5 MB por acumulación de `invoicePdf` en base64), poda progresivamente solo el campo `invoicePdf` de los movimientos más antiguos primero sin eliminar jamás ningún registro de transacción.
+  - **Persistencia Resiliente ante `QuotaExceededError` (`Storage.saveTransactions` en `assets/js/storage.js`):** Eliminado el `catch (e) {}` silencioso que dejaba `localStorage` sin el movimiento nuevo mientras se mostraba en memoria; ahora reintenta automáticamente con compactación progresiva de PDFs viejos hasta persistir el 100% de las transacciones y devuelve booleano de éxito.
+  - **Lectura Post-Fetch en Sincronización Bidireccional (`DbAdapter.syncBidirectional` en `assets/js/dbAdapter.js`):** Relee el estado local fresco (`readFreshLocalState()`) **después** de que responde `await this.fetchRemoteWorkspace(config)`, evitando que una sincronización en vuelo sobreescriba con una fotografía previa un movimiento recién guardado.
+  - **Guardia de Estado en Memoria (`triggerAutoSync` en `assets/js/app.js`):** Antes de reemplazar `state.transactions` con `res.mergedState.transactions`, preserva cualquier movimiento activo en memoria no presente aún en el merge ni en `deletedTransactions` (`unsyncedInMemoryTxs`), persiste en `Storage`, recalcula saldos/presupuestos y encola una subida inmediata (`hasPendingSync = true`).
+  - Suite TDD Red-Green en `tests/fix-transaction-vanishing-sync-quota.test.js` (4/4 aprobadas; **389/389 pruebas totales en verde**, incluida integridad sintáctica).
+
 - **Corrección de Fijación Permanente Proveedor–Cuenta Contable (Sync LWW, Deduplicación y Selección Exacta — Spec 078):**
   - **Fusión LWW Real de Proveedores (`fusionarEstadoContable` y `deduplicarProveedores` en `assets/js/financeCalculations.js`):** Corregido el bug por el cual `bestCategory = existing.category || s.category` sobrescribía las cuentas recién fijadas al sincronizar entre PC, Firestore e iPhone o al deduplicar registros canónicos. Ahora prevalecen siempre la `category`, `categoryCode` y `paymentMethod` del registro con `updatedAt` más reciente.
   - **Limpieza de Código Obsoleto al Fijar (`resolverActualizacionProveedor`):** Al marcar `fijarPermanente: true`, se reemplazan limpiamente `category` y `categoryCode` (sin arrastrar códigos viejos de la cuenta anterior) y se estampa siempre un nuevo `updatedAt` ISO para garantizar propagación en la nube.
@@ -522,6 +529,15 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2027-01-01 — Spec 079: Blindaje Anti-Desaparición de Movimientos (Cuota `localStorage` con PDFs + Race Condition en Auto-Sync — SDD):**
+  - Creada especificación formal `specs/079-fix-transaction-vanishing-sync-quota/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/fix-transaction-vanishing-sync-quota.test.js` (4 pruebas cubriendo `compactarTransaccionesParaStorage`, recuperación ante `QuotaExceededError` en `Storage.saveTransactions`, lectura post-fetch en `DbAdapter.syncBidirectional` y protección `unsyncedInMemoryTxs` en `triggerAutoSync`, alcanzando **389/389 pruebas totales en verde**).
+  - Actualizado `assets/js/financeCalculations.js`: Añadida y exportada `compactarTransaccionesParaStorage()`.
+  - Actualizado `assets/js/storage.js`: Reemplazado `catch (e) {}` silencioso en `saveTransactions()` por reintento automático con poda progresiva de PDFs más antiguos.
+  - Actualizado `assets/js/dbAdapter.js`: Movida lectura de estado local (`readFreshLocalState()`) a después de `await this.fetchRemoteWorkspace(config)` en `syncBidirectional()`.
+  - Actualizado `assets/js/app.js`: Añadida protección `unsyncedInMemoryTxs` en `triggerAutoSync()` con re-encolado automático de sincronización.
+  - Actualizados `sw.js` e `index.html` a versión `v68` y publicado en GitHub + Firebase Hosting (`mi-propia-contabilidad.web.app`).
 
 - **2027-01-01 — Spec 078: Corrección de Fijación Permanente Proveedor–Cuenta Contable (Sync LWW, Deduplicación y Selección Exacta — SDD):**
   - Creada especificación formal `specs/078-fix-supplier-account-pinning-sync/spec.md` (formato EARS).

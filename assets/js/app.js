@@ -8819,7 +8819,27 @@
       if (res && res.synced) {
         if (res.mergedState) {
           state.accounts = res.mergedState.accounts;
-          state.transactions = res.mergedState.transactions;
+          // Proteger movimientos creados en memoria durante una sincronización en vuelo (Spec 079)
+          const mergedTxs = Array.isArray(res.mergedState.transactions) ? res.mergedState.transactions : [];
+          const mergedDeletedTxsSet = new Set(
+            Array.isArray(res.mergedState.deletedTransactions)
+              ? res.mergedState.deletedTransactions
+              : (Array.isArray(state.deletedTransactions) ? state.deletedTransactions : [])
+          );
+          const mergedTxIdSet = new Set(mergedTxs.map(t => t && t.id).filter(Boolean));
+          const unsyncedInMemoryTxs = (Array.isArray(state.transactions) ? state.transactions : []).filter(
+            t => t && t.id && !mergedTxIdSet.has(t.id) && !mergedDeletedTxsSet.has(t.id)
+          );
+          if (unsyncedInMemoryTxs.length > 0) {
+            const combinedTxs = [...unsyncedInMemoryTxs, ...mergedTxs];
+            state.transactions = (Calculations && Calculations.ordenarTransaccionesPorFecha)
+              ? Calculations.ordenarTransaccionesPorFecha(combinedTxs, "desc")
+              : combinedTxs;
+            if (Storage && Storage.saveTransactions) Storage.saveTransactions(state.transactions);
+            hasPendingSync = true;
+          } else {
+            state.transactions = mergedTxs;
+          }
           state.budgets = res.mergedState.budgets;
           if (Calculations && typeof Calculations.aplicarCortePorDefectoTarjetas === "function") {
             const cDef = Calculations.aplicarCortePorDefectoTarjetas(state.accounts);

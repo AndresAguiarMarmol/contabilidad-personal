@@ -5891,8 +5891,65 @@
     };
   }
 
+  /**
+   * Compacta un listado de transacciones para cumplir con la cuota de localStorage
+   * podando progresivamente los comprobantes PDF (`invoicePdf`) de los movimientos
+   * más antiguos primero, sin eliminar jamás ningún registro de transacción (Spec 079).
+   * @param {Array<Object>} transactions
+   * @param {number} [maxBytes=3200000]
+   * @returns {{ transactions: Array<Object>, prunedPdfCount: number }}
+   */
+  function compactarTransaccionesParaStorage(transactions = [], maxBytes = 3200000) {
+    if (!Array.isArray(transactions)) {
+      return { transactions: [], prunedPdfCount: 0 };
+    }
+    const limit = Number.isFinite(Number(maxBytes)) ? Math.max(0, Number(maxBytes)) : 3200000;
+    const cloned = transactions.map((t) => (t && typeof t === "object" ? { ...t } : t));
+
+    if (limit > 0 && JSON.stringify(cloned).length <= limit) {
+      return { transactions: cloned, prunedPdfCount: 0 };
+    }
+
+    const parseTs = (val) => {
+      if (!val) return 0;
+      const ms = new Date(val).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
+    const candidates = [];
+    cloned.forEach((tx, idx) => {
+      if (tx && typeof tx === "object" && typeof tx.invoicePdf === "string" && tx.invoicePdf.length > 0) {
+        candidates.push({
+          idx,
+          dateMs: parseTs(tx.date),
+          updatedMs: parseTs(tx.updatedAt)
+        });
+      }
+    });
+
+    // Ordenar más antiguos primero (fecha ascendente, luego updatedAt ascendente, luego índice descendente)
+    candidates.sort((a, b) => {
+      if (a.dateMs !== b.dateMs) return a.dateMs - b.dateMs;
+      if (a.updatedMs !== b.updatedMs) return a.updatedMs - b.updatedMs;
+      return b.idx - a.idx;
+    });
+
+    let prunedPdfCount = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      if (limit > 0 && JSON.stringify(cloned).length <= limit) break;
+      cloned[candidates[i].idx].invoicePdf = null;
+      prunedPdfCount++;
+    }
+
+    return {
+      transactions: cloned,
+      prunedPdfCount
+    };
+  }
+
   return {
     recalcularBalancesCuentas,
+    compactarTransaccionesParaStorage,
     calcularPatrimonioNeto,
     calcularBalanceMes,
     PALETA_GRAFICO_TORTA_GASTOS,
