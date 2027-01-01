@@ -479,13 +479,19 @@
         const bestName = (rawName.length > existing.name.length || /[\u00C0-\u017F]/.test(rawName))
           ? rawName
           : existing.name;
-        const bestCategory = existing.category || s.category || "";
-        const bestCategoryCode = existing.categoryCode || s.categoryCode || "";
-        const bestPaymentMethod = existing.paymentMethod || s.paymentMethod || "";
-        const bestNotes = existing.notes || s.notes || "";
         const timeExisting = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
         const timeNew = s.updatedAt ? new Date(s.updatedAt).getTime() : 0;
-        const bestUpdatedAt = timeNew > timeExisting ? s.updatedAt : existing.updatedAt;
+        const newWins = timeNew > timeExisting;
+        const primary = newWins ? s : existing;
+        const secondary = newWins ? existing : s;
+
+        const bestCategory = primary.category || secondary.category || "";
+        const bestCategoryCode = primary.category
+          ? (primary.categoryCode !== undefined ? primary.categoryCode : "")
+          : (primary.categoryCode || secondary.categoryCode || "");
+        const bestPaymentMethod = primary.paymentMethod || secondary.paymentMethod || "";
+        const bestNotes = primary.notes || secondary.notes || "";
+        const bestUpdatedAt = newWins ? s.updatedAt : existing.updatedAt;
 
         map.set(canonKey, {
           ...existing,
@@ -584,18 +590,17 @@
 
     // CASO B: Proveedor ya existe
     if (fijarPermanente) {
-      // El usuario dio check para lograr su permanencia -> Actualizar permanentemente
-      const mutado = Boolean(
-        cat !== proveedorExistente.category ||
-        code !== proveedorExistente.categoryCode ||
-        (method && method !== proveedorExistente.paymentMethod)
-      );
+      // El usuario dio check para lograr su permanencia -> Actualizar permanentemente (Spec 056 & Spec 078)
+      const hasNewCat = Boolean(cat);
+      const nextCategory = hasNewCat ? cat : (proveedorExistente.category || "");
+      const nextCategoryCode = hasNewCat ? code : (code || proveedorExistente.categoryCode || "");
+      const nextMethod = method || proveedorExistente.paymentMethod || "";
       const actualizado = {
         ...proveedorExistente,
-        category: cat || proveedorExistente.category,
-        categoryCode: code || proveedorExistente.categoryCode,
-        paymentMethod: method || proveedorExistente.paymentMethod,
-        updatedAt: mutado ? new Date().toISOString() : (proveedorExistente.updatedAt || new Date().toISOString())
+        category: nextCategory,
+        categoryCode: nextCategoryCode,
+        paymentMethod: nextMethod,
+        updatedAt: new Date().toISOString()
       };
       return { proveedor: actualizado, mutado: true, esNuevo: false };
     }
@@ -3371,33 +3376,33 @@
         const bestName = (s.name && (s.name.length > existing.name.length || /[\u00C0-\u017F]/.test(s.name)))
           ? s.name
           : existing.name;
-        const bestCategory = existing.category || s.category || "";
-        const bestPaymentMethod = existing.paymentMethod || s.paymentMethod || "";
-        const bestCategoryCode = existing.categoryCode || s.categoryCode || "";
-        const bestNotes = existing.notes || s.notes || "";
 
         if (remoteTime > localTime) {
+          // Remoto es más reciente -> prevalece su cuenta contable fijada (Spec 078)
+          const remoteHasCat = Boolean(s.category || s.categoryCode);
           supById.set(existingId, {
             ...existing,
             ...s,
             id: existingId,
             name: bestName,
-            category: bestCategory,
-            paymentMethod: bestPaymentMethod,
-            categoryCode: bestCategoryCode,
-            notes: bestNotes
+            category: remoteHasCat ? (s.category || "") : (existing.category || ""),
+            categoryCode: remoteHasCat ? (s.categoryCode || "") : (existing.categoryCode || ""),
+            paymentMethod: s.paymentMethod || existing.paymentMethod || "",
+            notes: s.notes || existing.notes || ""
           });
           hasSuppliersUpdated = true;
         } else {
+          // Local es más reciente o igual -> prevalece la cuenta contable fijada local (Spec 078)
+          const localHasCat = Boolean(existing.category || existing.categoryCode);
           supById.set(existingId, {
             ...s,
             ...existing,
             id: existingId,
             name: bestName,
-            category: bestCategory,
-            paymentMethod: bestPaymentMethod,
-            categoryCode: bestCategoryCode,
-            notes: bestNotes
+            category: localHasCat ? (existing.category || "") : (s.category || ""),
+            categoryCode: localHasCat ? (existing.categoryCode || "") : (s.categoryCode || ""),
+            paymentMethod: existing.paymentMethod || s.paymentMethod || "",
+            notes: existing.notes || s.notes || ""
           });
         }
       }

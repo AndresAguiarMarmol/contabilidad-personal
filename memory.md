@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Corrección de Fijación Permanente Proveedor–Cuenta Contable (Sync LWW, Deduplicación y Selección Exacta — Spec 078):**
+  - **Fusión LWW Real de Proveedores (`fusionarEstadoContable` y `deduplicarProveedores` en `assets/js/financeCalculations.js`):** Corregido el bug por el cual `bestCategory = existing.category || s.category` sobrescribía las cuentas recién fijadas al sincronizar entre PC, Firestore e iPhone o al deduplicar registros canónicos. Ahora prevalecen siempre la `category`, `categoryCode` y `paymentMethod` del registro con `updatedAt` más reciente.
+  - **Limpieza de Código Obsoleto al Fijar (`resolverActualizacionProveedor`):** Al marcar `fijarPermanente: true`, se reemplazan limpiamente `category` y `categoryCode` (sin arrastrar códigos viejos de la cuenta anterior) y se estampa siempre un nuevo `updatedAt` ISO para garantizar propagación en la nube.
+  - **Autoselección Exacta sin Reseteo Accidental (`aplicarCuentaFijadaDeProveedor` en `assets/js/app.js`):** Reemplazado el bucle frágil `includes` de `onSupplierChanged()` por `resolverValorSelectorCategoria()` + `resolverCategoriaPlan()` (resolviendo subcuentas con `↳`, tildes y registros antiguos con el código guardado en `category`), con `lastAppliedSupplierCanon` para evitar que eventos `change`/blur sobrescriban la categoría elegida o desmarquen `#tx-check-pin-supplier` antes de guardar, auto-ajuste de pestaña `Gasto`/`Ingreso`, indicador visual `#tx-pinned-supplier-badge` y toast de confirmación al fijar.
+  - Suite TDD Red-Green en `tests/fix-supplier-account-pinning-sync.test.js` (4/4 aprobadas; **385/385 pruebas totales en verde**, incluida integridad sintáctica).
+
 - **Tarjetas de Crédito — Fecha de Corte, Imputación por Ciclo Mensual, Monto Actual / Total y Ajuste Histórico de Saldos (Spec 077):**
   - **Campo `cutoffDay` (`1..31`) en Modelo y Formularios:** Soportado en `validarNuevaCuenta`, `validarEdicionCuenta`, `crearCuentaObjeto` y en los modales de creación/edición de cuentas (`#acc-input-cutoff-day` / `#acc-edit-input-cutoff-day`, visible al elegir `credit_card`), sincronizado en `localStorage` y Cloud Firestore.
   - **Imputación Mensual Respetando Fecha de Corte (`Calculations.obtenerMesImputacionMovimiento`):** Para compras en tarjetas de crédito con `cutoffDay`, toda transacción realizada después del día de corte efectivo del mes (`day > min(cutoffDay, díasDelMes)`) se imputa automáticamente al mes siguiente (`YYYY-MM`). Aplicado en `calcularBalanceMes` (Dashboard mensual), `calcularGastoCategoriaMes`/`sincronizarPresupuestosConTransacciones` (Presupuestos), `filtrarTransacciones` (`current_month`/`last_month`) y `generarEstadoResultados` (Reportes), además de aviso en vivo `#tx-billing-month-hint` al registrar movimientos y badge `Ciclo MMM YYYY` en filas afectadas.
@@ -516,6 +522,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2027-01-01 — Spec 078: Corrección de Fijación Permanente Proveedor–Cuenta Contable (Sync LWW, Deduplicación y Selección Exacta — SDD):**
+  - Creada especificación formal `specs/078-fix-supplier-account-pinning-sync/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/fix-supplier-account-pinning-sync.test.js` (4 pruebas cubriendo LWW en `fusionarEstadoContable`, `deduplicarProveedores`, limpieza de `categoryCode` obsoleto en `resolverActualizacionProveedor` e integración modal, alcanzando **385/385 pruebas totales en verde**).
+  - Actualizado `assets/js/financeCalculations.js`: Corregida prioridad por `updatedAt` en `fusionarEstadoContable` y `deduplicarProveedores`, y reemplazo limpio de `category`/`categoryCode` con timestamp fresco en `resolverActualizacionProveedor`.
+  - Actualizado `assets/js/app.js`: Creada `aplicarCuentaFijadaDeProveedor()` usando `resolverValorSelectorCategoria()`, protección `lastAppliedSupplierCanon` contra reseteo en `change`/blur, re-aplicación en `updateFormTabs`, indicador `#tx-pinned-supplier-badge` y toast de confirmación al fijar.
+  - Actualizados `sw.js` e `index.html` a versión `v67` y publicado en GitHub + Firebase Hosting (`mi-propia-contabilidad.web.app`).
 
 - **2026-12-28 — Spec 077 (Ajuste Tarjeta Itaú Corte Día 25): Configuración de Corte por Defecto y Blindaje en Sync (SDD):**
   - Añadida `Calculations.aplicarCortePorDefectoTarjetas()` (y `normalizarDiaCalendario()`) en `assets/js/financeCalculations.js` para preconfigurar `cutoffDay = 25` en **Tarjeta Crédito Itaú** (`ACC-1795380893795-188` / `/ita[uú]/i`) cuando aún no tenía corte asignado, clasificando todos sus movimientos de Noviembre y Diciembre realizados hasta el 25 en **Antes del corte (Mes pasado)** y los posteriores al 25 en **Monto actual**.

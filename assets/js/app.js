@@ -4483,7 +4483,8 @@
             </div>
             <select id="tx-input-category" title="Haz clic derecho para crear, editar o eliminar cuentas contables" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </select>
-            <!-- Checkbox de fijación y permanencia Spec 056 -->
+            <p id="tx-pinned-supplier-badge" class="hidden text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"></p>
+            <!-- Checkbox de fijación y permanencia Spec 056 & Spec 078 -->
             <div id="container-pin-supplier" class="flex items-center gap-2 pt-1">
               <input type="checkbox" id="tx-check-pin-supplier" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 dark:bg-slate-800 cursor-pointer">
               <label for="tx-check-pin-supplier" class="text-[11px] font-medium text-slate-600 dark:text-slate-400 select-none cursor-pointer flex items-center gap-1.5">
@@ -4696,6 +4697,16 @@
       }
       if (isSplitActive && (type === "expense" || type === "income")) {
         renderSplitLines();
+      }
+      // Si ya hay un proveedor escrito en un movimiento nuevo y el usuario conmuta Gasto/Ingreso, re-aplicar su cuenta fijada (Spec 078)
+      if (!txToEdit && !isSplitActive && (type === "expense" || type === "income") && typeof aplicarCuentaFijadaDeProveedor === "function") {
+        const curSupVal = document.getElementById("tx-input-supplier")?.value?.trim() || "";
+        if (curSupVal && Calculations && typeof Calculations.buscarProveedorPorNombre === "function") {
+          const matchedTabSup = Calculations.buscarProveedorPorNombre(state.suppliers, curSupVal);
+          if (matchedTabSup) {
+            aplicarCuentaFijadaDeProveedor(matchedTabSup, { resetPinCheck: false, allowTypeAutoSwitch: false });
+          }
+        }
       }
       safeRenderIcons();
     }
@@ -5268,44 +5279,119 @@
       showToast("Movimiento duplicado. Puedes modificar los datos antes de guardar.", "info");
     });
 
-    // Autocompletado inteligente de Categoría y Medio de Pago al tipear / seleccionar Proveedor (Spec 039 & Spec 056)
+    // Autocompletado inteligente de Categoría y Medio de Pago al tipear / seleccionar Proveedor (Spec 039, Spec 056 & Spec 078)
+    let lastAppliedSupplierCanon = "";
+    const pinnedBadgeEl = document.getElementById("tx-pinned-supplier-badge");
+
+    function aplicarCuentaFijadaDeProveedor(matched, { resetPinCheck = false, allowTypeAutoSwitch = true } = {}) {
+      if (!matched || !selCategory || selectedType === "transfer" || isSplitActive) return false;
+      const catalog = getPlanCatalog();
+      const rawCode = String(matched.categoryCode || "").trim();
+      const rawCat = String(matched.category || "").trim();
+      if (!rawCode && !rawCat) return false;
+
+      // Resolver también registros históricos donde el código se guardó dentro de `category` (ej. "5.2.01.01")
+      const resolvedPlan = (Calculations && typeof Calculations.resolverCategoriaPlan === "function")
+        ? (Calculations.resolverCategoriaPlan(rawCode || rawCat, catalog) || Calculations.resolverCategoriaPlan(rawCat, catalog))
+        : null;
+
+      const lookupTx = {
+        categoryCode: rawCode || (resolvedPlan ? resolvedPlan.code : ""),
+        category: (resolvedPlan && resolvedPlan.name) ? resolvedPlan.name : rawCat
+      };
+
+      // Si el movimiento es nuevo y la cuenta fijada pertenece exclusivamente a Ingresos (4.x) o Gastos (5.x), ajustar pestaña automáticamente
+      if (allowTypeAutoSwitch && !txToEdit && resolvedPlan && (resolvedPlan.classNumber === 4 || resolvedPlan.classNumber === 5)) {
+        const expectedType = resolvedPlan.classNumber === 4 ? "income" : "expense";
+        if (expectedType !== selectedType) {
+          updateFormTabs(expectedType);
+        }
+      }
+
+      const activeCats = getCategoriesForType(selectedType === "income" ? "income" : "expense");
+      let applied = false;
+
+      if (Calculations && typeof Calculations.resolverValorSelectorCategoria === "function") {
+        const matchRes = Calculations.resolverValorSelectorCategoria(lookupTx, activeCats);
+        if (matchRes && matchRes.matched && matchRes.value) {
+          const hasOpt = Array.from(selCategory.options || []).some(o => o.value === matchRes.value);
+          if (hasOpt) {
+            selCategory.value = matchRes.value;
+            selCategory.dispatchEvent(new Event("change"));
+            applied = true;
+          }
+        }
+      }
+
+      // Fallback defensivo si no existía el resolver
+      if (!applied) {
+        const normTxt = (s) => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^↳\s*/, "");
+        const targetCode = normTxt(lookupTx.categoryCode);
+        const targetCat = normTxt(lookupTx.category);
+        const opts = Array.from(selCategory.options || []);
+        const exactOpt =
+          (targetCode && opts.find(o => normTxt(o.value) === targetCode)) ||
+          (targetCat && opts.find(o => normTxt(o.value) === targetCat || normTxt(o.text) === targetCat)) ||
+          (targetCat && opts.find(o => normTxt(o.text).includes(targetCat)));
+        if (exactOpt) {
+          selCategory.value = exactOpt.value;
+          selCategory.dispatchEvent(new Event("change"));
+          applied = true;
+        }
+      }
+
+      if (applied && pinnedBadgeEl) {
+        const chosenText = selCategory.options[selCategory.selectedIndex]?.text || lookupTx.category;
+        pinnedBadgeEl.textContent = `📌 Cuenta fijada aplicada para ${matched.name}: ${chosenText}`;
+        pinnedBadgeEl.classList.remove("hidden");
+      }
+
+      const methodEl = document.getElementById("tx-input-method");
+      if (methodEl && matched.paymentMethod) {
+        methodEl.value = matched.paymentMethod;
+      }
+
+      if (resetPinCheck) {
+        const pinCheck = document.getElementById("tx-check-pin-supplier");
+        if (pinCheck) pinCheck.checked = false;
+      }
+      return applied;
+    }
+
     const supplierInputEl = document.getElementById("tx-input-supplier");
     if (supplierInputEl) {
+      if (txToEdit && txToEdit.supplier) {
+        lastAppliedSupplierCanon = (Calculations && Calculations.canonicalizarNombreProveedor)
+          ? Calculations.canonicalizarNombreProveedor(txToEdit.supplier)
+          : String(txToEdit.supplier).trim().toLowerCase();
+      }
+
       const onSupplierChanged = () => {
         const val = supplierInputEl.value.trim();
-        if (!val) return;
+        if (!val) {
+          lastAppliedSupplierCanon = "";
+          pinnedBadgeEl?.classList.add("hidden");
+          return;
+        }
+        const canonVal = (Calculations && Calculations.canonicalizarNombreProveedor)
+          ? Calculations.canonicalizarNombreProveedor(val)
+          : val.toLowerCase();
+
+        // Si es el mismo proveedor ya aplicado (ej. evento change/blur tras seleccionar o marcar check), NO pisar categoría ni desmarcar check (Spec 078)
+        if (canonVal && canonVal === lastAppliedSupplierCanon) {
+          return;
+        }
+
         const matched = Calculations && Calculations.buscarProveedorPorNombre
           ? Calculations.buscarProveedorPorNombre(state.suppliers, val)
           : (state.suppliers || []).find(s => s && s.name && s.name.trim().toLowerCase() === val.toLowerCase());
 
         if (matched) {
-          if ((matched.category || matched.categoryCode) && selCategory) {
-            const targetCat = (matched.category || "").trim().toLowerCase();
-            const targetCode = (matched.categoryCode || "").trim().toLowerCase();
-
-            for (let i = 0; i < selCategory.options.length; i++) {
-              const opt = selCategory.options[i];
-              const optVal = opt.value.trim().toLowerCase();
-              const optText = opt.text.trim().toLowerCase();
-
-              const matchCode = Boolean(targetCode && optVal === targetCode);
-              const matchExact = Boolean(targetCat && (optVal === targetCat || optText === targetCat));
-              const matchIncludes = Boolean(targetCat && optText.includes(targetCat));
-
-              if (matchCode || matchExact || matchIncludes) {
-                selCategory.selectedIndex = i;
-                selCategory.dispatchEvent(new Event("change"));
-                break;
-              }
-            }
-          }
-          const methodEl = document.getElementById("tx-input-method");
-          if (methodEl && matched.paymentMethod) {
-            methodEl.value = matched.paymentMethod;
-          }
-          // Reiniciar el check de fijar permanencia desmarcado por defecto
-          const pinCheck = document.getElementById("tx-check-pin-supplier");
-          if (pinCheck) pinCheck.checked = false;
+          lastAppliedSupplierCanon = canonVal;
+          aplicarCuentaFijadaDeProveedor(matched, { resetPinCheck: true, allowTypeAutoSwitch: true });
+        } else {
+          lastAppliedSupplierCanon = "";
+          pinnedBadgeEl?.classList.add("hidden");
         }
       };
       supplierInputEl.addEventListener("input", onSupplierChanged);
@@ -5574,6 +5660,9 @@
             if (Storage && Storage.saveSuppliers) {
               Storage.saveSuppliers(state.suppliers);
             }
+          }
+          if (fijarPermanente && selectedType !== "transfer" && resolvedCategoryName) {
+            showToast(`Cuenta "${resolvedCategoryName}" fijada permanentemente para ${supplierVal}.`, "info");
           }
         }
       }
