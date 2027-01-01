@@ -4516,10 +4516,13 @@
   function parsearEstadoCuentaBancario(textoPdf, opciones = {}) {
     if (!textoPdf || typeof textoPdf !== "string") {
       return {
+        bancoDetectado: null,
         periodMonth: opciones.month || null,
+        periodoDetectado: opciones.month || null,
         saldoInicial: null,
         saldoFinal: null,
         movimientosBanco: [],
+        movimientos: [],
         totalCargosBanco: 0,
         totalAbonosBanco: 0
       };
@@ -4528,37 +4531,82 @@
     const lineas = textoPdf.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const nowYear = new Date().getFullYear();
 
-    // 1. Detectar período (año y mes) desde encabezado o usar opciones.month
-    let periodMonth = (opciones.month && /^\d{4}-\d{2}$/.test(opciones.month)) ? opciones.month : null;
-    let fallbackYear = periodMonth ? Number(periodMonth.slice(0, 4)) : nowYear;
+    // 0. Detectar nombre del banco emisor desde las primeras líneas (Spec 080)
+    const headerSample = lineas.slice(0, 30).join(" ");
+    const bankPatterns = [
+      { re: /banco\s*(?:del\s*)?estado|bancoestado|cuenta\s*rut/i, name: "BancoEstado" },
+      { re: /banco\s+de\s+chile|bancochile/i, name: "Banco de Chile" },
+      { re: /banco\s+ita[uú]|\bita[uú]\b/i, name: "Banco Itaú" },
+      { re: /santander/i, name: "Banco Santander" },
+      { re: /\bbci\b|banco\s+de\s+cr[eé]dito\s+e\s+inversiones/i, name: "Banco BCI" },
+      { re: /scotiabank/i, name: "Scotiabank" },
+      { re: /banco\s+falabella|\bfalabella\b/i, name: "Banco Falabella" },
+      { re: /banco\s+ripley/i, name: "Banco Ripley" },
+      { re: /banco\s+bice/i, name: "Banco BICE" },
+      { re: /banco\s+security/i, name: "Banco Security" },
+      { re: /banco\s+consorcio/i, name: "Banco Consorcio" },
+      { re: /banco\s+de\s+venezuela|\bbdv\b/i, name: "Banco de Venezuela" },
+      { re: /banesco/i, name: "Banesco" },
+      { re: /mercantil/i, name: "Mercantil" },
+      { re: /mercado\s*pago/i, name: "Mercado Pago" },
+      { re: /\btenpo\b/i, name: "Tenpo" },
+      { re: /\bmach\b/i, name: "MACH" },
+      { re: /bbva/i, name: "BBVA" }
+    ];
+    let bancoDetectado = null;
+    for (const bp of bankPatterns) {
+      if (bp.re.test(headerSample)) {
+        bancoDetectado = bp.name;
+        break;
+      }
+    }
 
-    if (!periodMonth) {
-      for (const l of lineas.slice(0, 20)) {
-        // Buscar "01/12/2026 AL 31/12/2026" o "PERIODO 2026-12"
-        const isoMatch = l.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])\b/);
-        if (isoMatch) {
-          periodMonth = `${isoMatch[1]}-${isoMatch[2]}`;
-          fallbackYear = Number(isoMatch[1]);
+    // 1. Detectar período (año y mes) desde encabezado ignorando "Fecha de emisión / impresión" (Spec 080)
+    const optionMonth = (opciones.month && /^\d{4}-\d{2}$/.test(opciones.month)) ? opciones.month : null;
+    const emissionLineRe = /\b(?:fecha\s+(?:de\s+)?(?:emisi[oó]n|impresi[oó]n|generaci[oó]n|consulta)|emitid[oa]\s+el|impres[oa]\s+el)\b/i;
+    const periodContextRe = /\b(?:per[ií]odo|desde|hasta|cartola|estado\s+de\s+cuenta|resumen|mes|movimientos)\b/i;
+
+    const extractPeriodFromHeaderLine = (l) => {
+      if (!l || emissionLineRe.test(l)) return null;
+      const isoMatch = l.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])\b/);
+      if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}`;
+      const dmy4Match = l.match(/\b(?:0?[1-9]|[12]\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/);
+      if (dmy4Match) return `${dmy4Match[2]}-${dmy4Match[1].padStart(2, "0")}`;
+      const dmy2Match = l.match(/\b(?:0?[1-9]|[12]\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](2\d|3\d)\b/);
+      if (dmy2Match) return `20${dmy2Match[2]}-${dmy2Match[1].padStart(2, "0")}`;
+      const mesTextoMatch = l.match(/\b(enero|ene|febrero|feb|marzo|mar|abril|abr|mayo|may|junio|jun|julio|jul|agosto|ago|septiembre|sept|sep|octubre|oct|noviembre|nov|diciembre|dic)\s+(?:de\s+)?(20\d{2})\b/i);
+      if (mesTextoMatch) {
+        const mKey = mesTextoMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const mm = MESES_ES[mKey];
+        if (mm) return `${mesTextoMatch[2]}-${mm}`;
+      }
+      return null;
+    };
+
+    let headerPeriodMonth = null;
+    const headerLines = lineas.slice(0, 30);
+    // Prioridad 1: líneas explícitas de período / estado de cuenta
+    for (const l of headerLines) {
+      if (!periodContextRe.test(l)) continue;
+      const detected = extractPeriodFromHeaderLine(l);
+      if (detected) {
+        headerPeriodMonth = detected;
+        break;
+      }
+    }
+    // Prioridad 2: cualquier línea de cabecera que no sea fecha de emisión/impresión ni fila de movimiento
+    if (!headerPeriodMonth) {
+      for (const l of headerLines.slice(0, 15)) {
+        const detected = extractPeriodFromHeaderLine(l);
+        if (detected) {
+          headerPeriodMonth = detected;
           break;
-        }
-        const dmyMatch = l.match(/\b(?:0?[1-9]|[12]\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/);
-        if (dmyMatch) {
-          periodMonth = `${dmyMatch[2]}-${dmyMatch[1].padStart(2, "0")}`;
-          fallbackYear = Number(dmyMatch[2]);
-          break;
-        }
-        const mesTextoMatch = l.match(/\b(enero|ene|febrero|feb|marzo|mar|abril|abr|mayo|may|junio|jun|julio|jul|agosto|ago|septiembre|sept|sep|octubre|oct|noviembre|nov|diciembre|dic)\s+(?:de\s+)?(20\d{2})\b/i);
-        if (mesTextoMatch) {
-          const mKey = mesTextoMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          const mm = MESES_ES[mKey];
-          if (mm) {
-            periodMonth = `${mesTextoMatch[2]}-${mm}`;
-            fallbackYear = Number(mesTextoMatch[2]);
-            break;
-          }
         }
       }
     }
+
+    let periodMonth = headerPeriodMonth || optionMonth || null;
+    let fallbackYear = periodMonth ? Number(periodMonth.slice(0, 4)) : nowYear;
 
     // 2. Detectar saldo inicial y saldo final del estado de cuenta
     let saldoInicial = null;
@@ -4585,104 +4633,173 @@
       }
     }
 
-    // 3. Parsear líneas de movimientos bancarios
-    const skipLineRe = /^(?:fecha\b|saldo\s+(?:anterior|inicial|final|actual|disponible|contable)|total\s+(?:cargos|abonos|movimientos|general)|p[aá]gina\s+\d|periodo|per[ií]odo|cartola|estado\s+de\s+cuenta|resumen|n[°º]\s*cuenta|sucursal|ejecutivo|r\.?u\.?t)/i;
-    const incomeKeywordRe = /\b(?:abono|dep[oó]sito|transferencia\s+recibida|tef\s+recibida|sueldo|remuneraci[oó]n|devoluci[oó]n|reembolso|reversa|inter[eé]s\s+ganado|rescate|pago\s+recibido|pago\s+tarjeta\s+recibido|cr[eé]dito\s+a\s+favor|bonificaci[oó]n|ingreso|haber)\b/i;
-    const expenseKeywordRe = /\b(?:compra|cargo|giro|retiro|comisi[oó]n|mantenci[oó]n|redcompra|pos\b|pac\b|pat\b|cheque|impuesto|cuota|tef\s+a\b|transferencia\s+enviada|pago\s+autom[aá]tico|debe)\b/i;
+    // 3. Parsear líneas de movimientos bancarios (con soporte integral BancoEstado y bancos internacionales - Spec 080)
+    const skipLineRe = /^(?:fecha\b|saldo\s+(?:anterior|inicial|final|actual|disponible|contable)|total\s+(?:cargos|abonos|movimientos|general)|p[aá]gina\s+\d|periodo|per[ií]odo|cartola|estado\s+de\s+cuenta|resumen|n[°º]\s*cuenta|sucursal|ejecutivo|r\.?u\.?t|emitid[oa]|impres[oa])/i;
+    const incomeKeywordRe = /\b(?:abono|dep[oó]sito|transferencia\s+recibida|tef\s+recibida|sueldo|remuneraci[oó]n|devoluci[oó]n|reembolso|reversa|inter[eé]s(?:es)?|dividendo(?:s)?|rescate|pago\s+recibido|pago\s+tarjeta\s+recibido|cr[eé]dito\s+a\s+favor|bonificaci[oó]n|ingreso|haber)\b/i;
+    const expenseKeywordRe = /\b(?:compra|cargo|giro|retiro|comisi[oó]n|mantenci[oó]n|redcompra|pos\b|pac\b|pat\b|cheque|impuesto|cuota|tef\s+a\b|transferencia\s+enviada|transferencia\s+electr[oó]nica|pago\s+autom[aá]tico|debe)\b/i;
+    const nonMoneyPrefixRe = /\b(?:cuota|local|suc(?:ursal)?|n[°º]|no\.|num|caja|pos|doc(?:umento)?|bol(?:eta)?|fact(?:ura)?|operaci[oó]n|op\.?)\s*$/i;
 
-    const extractLeadingDate = (line) => {
-      // A. DD/MM/YYYY o DD-MM-YYYY o DD.MM.YYYY
-      let m = line.match(/^([0-2]?\d|3[01])[\/\-\.](0?[1-9]|1[0-2])[\/\-\.](20\d{2})(?:\s+|$)/);
+    const matchDateAtStart = (text) => {
+      // A. DD/MM/YYYY o DD-MM-YYYY o DD.MM.YYYY (tolerando espacios alrededor del separador)
+      let m = text.match(/^([0-2]?\d|3[01])\s*[\/\-\.]\s*(0?[1-9]|1[0-2])\s*[\/\-\.]\s*(20\d{2})(?:\s+|$)/);
       if (m) {
-        return {
-          iso: `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
-          rest: line.slice(m[0].length).trim()
-        };
+        const dd = Number(m[1]), mm = Number(m[2]);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+          return {
+            iso: `${m[3]}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+            rest: text.slice(m[0].length).trim()
+          };
+        }
       }
-      // B. YYYY-MM-DD
-      m = line.match(/^(20\d{2})[\/\-\.](0?[1-9]|1[0-2])[\/\-\.]([0-2]?\d|3[01])(?:\s+|$)/);
+      // B. YYYY-MM-DD o YYYY/MM/DD
+      m = text.match(/^(20\d{2})\s*[\/\-\.]\s*(0?[1-9]|1[0-2])\s*[\/\-\.]\s*([0-2]?\d|3[01])(?:\s+|$)/);
       if (m) {
-        return {
-          iso: `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`,
-          rest: line.slice(m[0].length).trim()
-        };
+        const mm = Number(m[2]), dd = Number(m[3]);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+          return {
+            iso: `${m[1]}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+            rest: text.slice(m[0].length).trim()
+          };
+        }
       }
-      // C. Fecha corta DD/MM o DD-MM
-      m = line.match(/^([0-2]?\d|3[01])[\/\-](0?[1-9]|1[0-2])(?:\s+|$)/);
+      // C. DD/MM/YY o DD-MM-YY o DD.MM.YY (año 2 dígitos típico en BancoEstado)
+      m = text.match(/^([0-2]?\d|3[01])\s*[\/\-\.]\s*(0?[1-9]|1[0-2])\s*[\/\-\.]\s*(\d{2})(?:\s+|$)/);
       if (m) {
-        return {
-          iso: `${fallbackYear}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
-          rest: line.slice(m[0].length).trim()
-        };
+        const dd = Number(m[1]), mm = Number(m[2]), yy = Number(m[3]);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 15 && yy <= 45) {
+          return {
+            iso: `20${m[3]}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+            rest: text.slice(m[0].length).trim()
+          };
+        }
       }
-      // D. Fecha textual corta: "07 DIC" o "07-DIC" o "07 DIC 2026"
-      m = line.match(/^([0-2]?\d|3[01])[\s\-]+(ene|enero|feb|febrero|mar|marzo|abr|abril|may|mayo|jun|junio|jul|julio|ago|agosto|sep|sept|septiembre|oct|octubre|nov|noviembre|dic|diciembre)(?:[\s\-]+(20\d{2}))?(?:\s+|$)/i);
+      // D. Fecha textual: "27/Dic", "07 DIC", "10-Dic-26", "07 DIC 2026", "04 de diciembre 2026"
+      m = text.match(/^([0-2]?\d|3[01])(?:\s+de\s+|[\s\/\-]+)(ene|enero|feb|febrero|mar|marzo|abr|abril|may|mayo|jun|junio|jul|julio|ago|agosto|sep|sept|septiembre|oct|octubre|nov|noviembre|dic|diciembre)(?:(?:\s+de\s+|[\s\/\-]+)(20\d{2}|\d{2}))?(?:\s+|$)/i);
       if (m) {
+        const dd = Number(m[1]);
         const mKey = m[2].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const mm = MESES_ES[mKey];
-        if (mm) {
-          const yr = m[3] || String(fallbackYear);
+        if (mm && dd >= 1 && dd <= 31) {
+          let yr = String(fallbackYear);
+          if (m[3]) {
+            yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+          }
           return {
-            iso: `${yr}-${mm}-${m[1].padStart(2, "0")}`,
-            rest: line.slice(m[0].length).trim()
+            iso: `${yr}-${mm}-${String(dd).padStart(2, "0")}`,
+            rest: text.slice(m[0].length).trim()
+          };
+        }
+      }
+      // E. Fecha corta numérica DD/MM o DD-MM
+      m = text.match(/^([0-2]?\d|3[01])\s*[\/\-]\s*(0?[1-9]|1[0-2])(?:\s+|$)/);
+      if (m) {
+        const dd = Number(m[1]), mm = Number(m[2]);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+          return {
+            iso: `${fallbackYear}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+            rest: text.slice(m[0].length).trim()
           };
         }
       }
       return null;
     };
 
-    // Extraer tokens numéricos monetarios al final de la línea conservando signo explícito (+ / -)
+    const extractLeadingDate = (line) => {
+      const direct = matchDateAtStart(line);
+      if (direct) return direct;
+      // Permitir N° de operación / correlativo al inicio de la fila antes de la fecha (ej. "000701  15/12/26  COMPRA...")
+      const prefixOp = line.match(/^(\d{1,12})\s+(.+)$/);
+      if (prefixOp) {
+        const afterPrefix = matchDateAtStart(prefixOp[2]);
+        if (afterPrefix) return afterPrefix;
+      }
+      return null;
+    };
+
+    // Extraer tokens monetarios y guiones de columna vacía ("-") con posiciones exactas
     const extractTrailingNumbers = (rest) => {
       const cleanRest = rest
         .replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-[0-9kK]\b/g, " ")
         .replace(/(\d)\s*([.,])\s*(\d{2,3})\b/g, "$1$2$3");
 
-      const numRe = /([+-]?)\s*(?:US\$|USD|CLP|EUR|\$|€)?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)([+-]?)/g;
+      // Combinar detección de montos y guiones de columna vacía rodeados de espacios
+      const tokenRe = /(?:^|\s)([-–—])(?=\s|$)|([+-]?)\s*(US\$|USD|CLP|EUR|\$|€)?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)([+-]?)/g;
       const matches = [];
       let m;
-      while ((m = numRe.exec(cleanRest)) !== null) {
-        const rawDigits = m[2];
-        // Ignorar un 0 solitario solo como indicador de columna vacía pero registrarlo para saber si había 3 columnas
+      while ((m = tokenRe.exec(cleanRest)) !== null) {
+        if (m[1]) {
+          // Guion de columna vacía ("-")
+          const dashOffset = m[0].indexOf(m[1]);
+          const startIdx = m.index + dashOffset;
+          matches.push({
+            value: 0,
+            isZero: true,
+            isDash: true,
+            sign: null,
+            hasCurrencyOrThousands: false,
+            index: startIdx,
+            endIndex: startIdx + m[1].length,
+            raw: m[1]
+          });
+          continue;
+        }
+        const rawDigits = m[4];
         const isZero = /^0+(?:[.,]0+)?$/.test(rawDigits);
         const parsed = isZero ? 0 : parsearNumeroMonetarioComprobante(rawDigits);
         if (parsed === null && !isZero) continue;
-        // Descartar números de sucursal/documento cortos al comienzo de la descripción si luego hay otros montos
-        const sign = (m[1] === "-" || m[3] === "-") ? "-" : ((m[1] === "+" || m[3] === "+") ? "+" : null);
+
+        // Validar que el signo "-" no haya sido un guion suelto separado por >= 2 espacios
+        let sign = null;
+        if (m[5] === "-") sign = "-";
+        else if (m[5] === "+") sign = "+";
+        else if (m[2] === "-" || m[2] === "+") {
+          sign = m[2];
+        }
+
+        const hasCurrencyOrThousands = Boolean(m[3]) || /[.,]\d{3}\b/.test(rawDigits) || /[.,]\d{2}$/.test(rawDigits);
         matches.push({
           value: parsed,
           isZero,
+          isDash: false,
           sign,
+          hasCurrencyOrThousands,
           index: m.index,
+          endIndex: m.index + m[0].length,
           raw: m[0]
         });
       }
       return { cleanRest, matches };
     };
 
-    const movimientosBanco = [];
-    let runningBalance = saldoInicial;
-
-    for (let i = 0; i < lineas.length; i++) {
-      const l = lineas[i];
-      if (skipLineRe.test(l)) continue;
-
-      const dateInfo = extractLeadingDate(l);
-      if (!dateInfo || !dateInfo.rest) continue;
-
+    const parseMovementFromLine = (l, dateInfo, currentRunningBalance) => {
       const { cleanRest, matches } = extractTrailingNumbers(dateInfo.rest);
-      // Quedarse con los tokens monetarios del bloque derecho (al menos 1 no-cero)
-      const nonZeroMatches = matches.filter(x => !x.isZero && x.value > 0);
-      if (nonZeroMatches.length === 0) continue;
+      const nonZeroMatches = matches.filter(x => !x.isZero && !x.isDash && x.value > 0);
+      if (nonZeroMatches.length === 0) return null;
 
-      // Analizar las últimas columnas numéricas de la línea
-      const tail = matches.slice(-3);
+      // Agrupar exclusivamente los tokens numéricos/guiones contiguos del bloque derecho (sin texto alfabético intermedio)
+      const lastNumIdx = matches.map(x => !x.isDash).lastIndexOf(true);
+      if (lastNumIdx < 0) return null;
+
+      const rightCluster = [matches[lastNumIdx]];
+      for (let k = lastNumIdx - 1; k >= 0; k--) {
+        const prev = matches[k];
+        const next = rightCluster[0];
+        const between = cleanRest.slice(prev.endIndex, next.startIndex);
+        if (/[a-zA-ZÀ-ÿ]/.test(between)) break;
+        // Evitar incluir un número pequeño precedido por "LOCAL ", "CUOTA ", "N° "
+        const beforePrev = cleanRest.slice(Math.max(0, prev.index - 16), prev.index);
+        if (!prev.isDash && !prev.hasCurrencyOrThousands && nonMoneyPrefixRe.test(beforePrev)) break;
+        rightCluster.unshift(prev);
+      }
+
+      const tail = rightCluster.slice(-3);
       let amount = null;
       let explicitSign = null;
       let balanceAfter = null;
       let firstMoneyIndex = tail[0].index;
 
-      if (tail.length >= 3 && (tail[0].isZero || tail[1].isZero) && !(tail[0].isZero && tail[1].isZero)) {
-        // Patrón clásico 3 columnas: CARGO | ABONO | SALDO (con 0 en la columna vacía)
+      if (tail.length >= 3 && (tail[0].isZero || tail[1].isZero) && !(tail[0].isZero && tail[1].isZero) && !tail[2].isDash) {
+        // Patrón clásico 3 columnas: CARGO | ABONO | SALDO (con 0 o "-" en la columna vacía)
         const cargoTok = tail[0];
         const abonoTok = tail[1];
         const saldoTok = tail[2];
@@ -4695,88 +4812,162 @@
           explicitSign = "+";
         }
         firstMoneyIndex = cargoTok.index;
-      } else if (matches.length >= 2) {
-        // Verificar si los últimos 2 números corresponden a [MONTO, SALDO]
-        const prevTok = matches[matches.length - 2];
-        const lastTok = matches[matches.length - 1];
-        const candAmount = prevTok.value;
-        const candBalance = lastTok.sign === "-" ? -lastTok.value : lastTok.value;
+      } else {
+        const rightNonDash = rightCluster.filter(x => !x.isDash);
+        if (rightNonDash.length >= 2) {
+          const prevTok = rightNonDash[rightNonDash.length - 2];
+          const lastTok = rightNonDash[rightNonDash.length - 1];
+          const candAmount = prevTok.value;
+          const candBalance = lastTok.sign === "-" ? -lastTok.value : lastTok.value;
 
-        let isAmountAndBalance = false;
-        if (runningBalance !== null && !prevTok.isZero) {
-          if (Math.abs((runningBalance - candAmount) - candBalance) <= 1.5 ||
-              Math.abs((runningBalance + candAmount) - candBalance) <= 1.5) {
+          let isAmountAndBalance = false;
+          if (currentRunningBalance !== null && !prevTok.isZero) {
+            if (Math.abs((currentRunningBalance - candAmount) - candBalance) <= 1.5 ||
+                Math.abs((currentRunningBalance + candAmount) - candBalance) <= 1.5) {
+              isAmountAndBalance = true;
+            }
+          }
+          if (!isAmountAndBalance && !prevTok.isZero && !lastTok.sign && !prevTok.sign &&
+              (prevTok.hasCurrencyOrThousands || lastTok.hasCurrencyOrThousands || candBalance > candAmount)) {
             isAmountAndBalance = true;
           }
-        } else if (runningBalance === null && !prevTok.isZero && candBalance > candAmount && !lastTok.sign && !prevTok.sign) {
-          isAmountAndBalance = true;
-        }
 
-        if (isAmountAndBalance) {
-          amount = candAmount;
-          explicitSign = prevTok.sign;
-          balanceAfter = candBalance;
-          firstMoneyIndex = prevTok.index;
+          if (isAmountAndBalance) {
+            amount = candAmount;
+            explicitSign = prevTok.sign;
+            balanceAfter = candBalance;
+            firstMoneyIndex = prevTok.index;
+          } else {
+            const target = rightNonDash.filter(x => !x.isZero && x.value > 0).pop() || nonZeroMatches[nonZeroMatches.length - 1];
+            amount = target.value;
+            explicitSign = target.sign;
+            firstMoneyIndex = target.index;
+          }
         } else {
-          // Solo un importe relevante al final (el número anterior era parte de la descripción, ej. "N° 1234" o "LOCAL 10")
           const target = nonZeroMatches[nonZeroMatches.length - 1];
           amount = target.value;
           explicitSign = target.sign;
           firstMoneyIndex = target.index;
         }
-      } else {
-        const target = nonZeroMatches[nonZeroMatches.length - 1];
-        amount = target.value;
-        explicitSign = target.sign;
-        firstMoneyIndex = target.index;
       }
 
-      if (!amount || amount <= 0) continue;
+      if (!amount || amount <= 0) return null;
 
-      let description = cleanRest.slice(0, firstMoneyIndex).replace(/[\s\-:|]+$/g, "").trim();
+      let description = cleanRest.slice(0, firstMoneyIndex)
+        .replace(/^\d{4,12}\s+/, "") // limpiar N° de operación inicial en descripción
+        .replace(/[\s\-:|]+$/g, "")
+        .trim();
       if (!description) {
         description = dateInfo.rest.replace(/[0-9.,$+\-]+/g, " ").replace(/\s+/g, " ").trim() || "Movimiento bancario";
       }
 
       // Determinar Cargo ("expense") vs Abono ("income")
       let type = "expense";
+      let typeConfirmed = false;
       if (explicitSign === "-") {
         type = "expense";
+        typeConfirmed = true;
       } else if (explicitSign === "+") {
         type = "income";
-      } else if (runningBalance !== null && balanceAfter !== null) {
-        const diffSub = Math.abs((runningBalance - amount) - balanceAfter);
-        const diffAdd = Math.abs((runningBalance + amount) - balanceAfter);
+        typeConfirmed = true;
+      } else if (currentRunningBalance !== null && balanceAfter !== null) {
+        const diffSub = Math.abs((currentRunningBalance - amount) - balanceAfter);
+        const diffAdd = Math.abs((currentRunningBalance + amount) - balanceAfter);
         if (diffAdd < diffSub && diffAdd <= 1.5) {
           type = "income";
+          typeConfirmed = true;
         } else if (diffSub <= 1.5) {
           type = "expense";
+          typeConfirmed = true;
         } else {
           type = incomeKeywordRe.test(description) && !expenseKeywordRe.test(description) ? "income" : "expense";
         }
       } else {
-        type = incomeKeywordRe.test(description) ? "income" : "expense";
+        type = incomeKeywordRe.test(description) && !expenseKeywordRe.test(description) ? "income" : "expense";
       }
 
-      if (balanceAfter !== null) {
-        runningBalance = balanceAfter;
-      } else if (runningBalance !== null) {
-        runningBalance = type === "income" ? (runningBalance + amount) : (runningBalance - amount);
-      }
-
-      movimientosBanco.push({
-        id: `BANK-${movimientosBanco.length + 1}`,
+      return {
         date: dateInfo.iso,
         description,
         amount: normalizarMontoMoneda(amount),
         type,
+        typeConfirmed,
         balanceAfter,
         rawLine: l
+      };
+    };
+
+    const movimientosBanco = [];
+    let runningBalance = saldoInicial;
+
+    for (let i = 0; i < lineas.length; i++) {
+      const l = lineas[i];
+      if (skipLineRe.test(l)) continue;
+
+      const dateInfo = extractLeadingDate(l);
+      if (!dateInfo) continue;
+
+      let parsedRow = dateInfo.rest ? parseMovementFromLine(l, dateInfo, runningBalance) : null;
+
+      // Soporte para movimientos envueltos en 2 líneas visuales (ej. descripción en línea 1 y monto en línea 2)
+      if (!parsedRow && i + 1 < lineas.length) {
+        const nextLine = lineas[i + 1];
+        if (nextLine && !skipLineRe.test(nextLine) && !extractLeadingDate(nextLine)) {
+          const combinedRest = `${dateInfo.rest} ${nextLine}`.trim();
+          const combinedRow = parseMovementFromLine(`${l} ${nextLine}`, { iso: dateInfo.iso, rest: combinedRest }, runningBalance);
+          if (combinedRow) {
+            parsedRow = combinedRow;
+            i++;
+          }
+        }
+      }
+
+      if (!parsedRow) continue;
+
+      if (parsedRow.balanceAfter !== null) {
+        runningBalance = parsedRow.balanceAfter;
+      } else if (runningBalance !== null) {
+        runningBalance = parsedRow.type === "income"
+          ? (runningBalance + parsedRow.amount)
+          : (runningBalance - parsedRow.amount);
+      }
+
+      movimientosBanco.push({
+        id: `BANK-${movimientosBanco.length + 1}`,
+        date: parsedRow.date,
+        description: parsedRow.description,
+        amount: parsedRow.amount,
+        type: parsedRow.type,
+        balanceAfter: parsedRow.balanceAfter,
+        rawLine: parsedRow.rawLine,
+        _typeConfirmed: parsedRow.typeConfirmed
       });
     }
 
-    // Si aún no teníamos periodMonth, inferir del mes mayoritario de los movimientos encontrados
-    if (!periodMonth && movimientosBanco.length > 0) {
+    // Post-pasada de verificación por saldo corriente (soporta cartolas ascendentes y descendentes como BancoEstado)
+    if (movimientosBanco.length >= 2) {
+      const isDescending = movimientosBanco[0].date > movimientosBanco[movimientosBanco.length - 1].date;
+      for (let k = 0; k < movimientosBanco.length; k++) {
+        const row = movimientosBanco[k];
+        if (row._typeConfirmed || row.balanceAfter === null) continue;
+        const prevChron = isDescending ? movimientosBanco[k + 1] : movimientosBanco[k - 1];
+        if (!prevChron || prevChron.balanceAfter === null) continue;
+        const prevBal = prevChron.balanceAfter;
+        const diffAdd = Math.abs((prevBal + row.amount) - row.balanceAfter);
+        const diffSub = Math.abs((prevBal - row.amount) - row.balanceAfter);
+        if (diffAdd < diffSub && diffAdd <= 1.5) {
+          row.type = "income";
+        } else if (diffSub <= 1.5) {
+          row.type = "expense";
+        }
+      }
+    }
+
+    // Limpiar propiedad interna auxiliar
+    movimientosBanco.forEach(m => { delete m._typeConfirmed; });
+
+    // Si aún no teníamos periodMonth (o no había encabezado explícito), inferir del mes mayoritario de los movimientos
+    if ((!headerPeriodMonth && movimientosBanco.length > 0 && !optionMonth) || (!periodMonth && movimientosBanco.length > 0)) {
       const monthCounts = {};
       movimientosBanco.forEach(m => {
         const ym = m.date.slice(0, 7);
@@ -4793,10 +4984,13 @@
     });
 
     return {
+      bancoDetectado,
       periodMonth: periodMonth || null,
+      periodoDetectado: periodMonth || null,
       saldoInicial,
       saldoFinal,
       movimientosBanco,
+      movimientos: movimientosBanco,
       totalCargosBanco: normalizarMontoMoneda(totalCargosBanco),
       totalAbonosBanco: normalizarMontoMoneda(totalAbonosBanco)
     };

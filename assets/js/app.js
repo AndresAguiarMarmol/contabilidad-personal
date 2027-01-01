@@ -942,10 +942,10 @@
 
     if (positioned.length === 0) return "";
 
-    // Agrupar ítems cuya coordenada Y difiera en <= 4pt como la misma línea visual
+    // Agrupar ítems cuya coordenada Y difiera en <= 3.5pt como la misma línea visual (Spec 071 & Spec 080)
     const rows = [];
     positioned.forEach(item => {
-      let row = rows.find(r => Math.abs(r.y - item.y) <= 4);
+      let row = rows.find(r => Math.abs(r.y - item.y) <= 3.5);
       if (!row) {
         row = { y: item.y, items: [] };
         rows.push(row);
@@ -7979,17 +7979,22 @@
     state.reconciliation.lastAccountId = account.id;
     state.reconciliation.activeTab = "all";
 
-    // Si el PDF detectó un mes explícito y distinto, sincronizar automáticamente el mes de conciliación
-    if (parsed.periodoDetectado && /^\d{4}-\d{2}$/.test(parsed.periodoDetectado)) {
-      state.reconciliation.month = parsed.periodoDetectado;
+    // Si el PDF detectó un mes explícito y distinto, sincronizar automáticamente el mes de conciliación (Spec 080)
+    const detectedMonth = parsed.periodMonth || parsed.periodoDetectado || null;
+    if (detectedMonth && /^\d{4}-\d{2}$/.test(detectedMonth)) {
+      state.reconciliation.month = detectedMonth;
     }
+
+    const bankMovs = Array.isArray(parsed.movimientosBanco)
+      ? parsed.movimientosBanco
+      : (Array.isArray(parsed.movimientos) ? parsed.movimientos : []);
 
     renderReconciliationView();
 
-    if (!parsed.movimientos || parsed.movimientos.length === 0) {
+    if (bankMovs.length === 0) {
       showToast("No se detectaron líneas de movimientos en el PDF. Si está protegido o escaneado, prueba pegar el texto manualmente.", "warning");
     } else {
-      showToast(`Cartola procesada: ${parsed.movimientos.length} movimientos detectados (${parsed.bancoDetectado || "Banco"}).`, "success");
+      showToast(`Cartola procesada: ${bankMovs.length} movimientos detectados (${parsed.bancoDetectado || account.name || "Banco"}).`, "success");
     }
   }
 
@@ -8067,16 +8072,18 @@
       return;
     }
 
-    // 2. Ejecutar motor de conciliación en tiempo real contra state.transactions
-    const result = Calculations.conciliarMovimientosBancarios(
-      parsed.movimientos || [],
-      state.transactions || [],
-      {
-        accountId: account.id,
-        month: state.reconciliation.month,
-        toleranceDays: Number(state.reconciliation.toleranceDays ?? 3)
-      }
-    );
+    // 2. Ejecutar motor de conciliación en tiempo real contra state.transactions (Spec 072 & Spec 080)
+    const bankMovs = Array.isArray(parsed.movimientosBanco)
+      ? parsed.movimientosBanco
+      : (Array.isArray(parsed.movimientos) ? parsed.movimientos : []);
+    const result = Calculations.conciliarMovimientosBancarios({
+      account,
+      month: state.reconciliation.month,
+      bankMovements: bankMovs,
+      appTransactions: state.transactions || [],
+      saldoFinalBanco: parsed.saldoFinal,
+      toleranceDays: Number(state.reconciliation.toleranceDays ?? 3)
+    });
     state.reconciliation.result = result;
 
     emptyEl?.classList.add("hidden");
@@ -8229,7 +8236,8 @@
     const rowsHtml = rows.map((row) => {
       if (row.kind === "conciliados") {
         const bm = row.pair.bankMovement;
-        const tx = row.pair.appTransaction;
+        const appEntry = row.pair.appTransaction;
+        const tx = (appEntry && appEntry.txRef) ? appEntry.txRef : appEntry;
         const isExpense = bm.type === "expense";
         const badgeExtra = row.pair.dayDiff > 0 ? ` (±${row.pair.dayDiff}d)` : "";
         return renderUnifiedMovementRowHtml(tx, {
@@ -8242,7 +8250,7 @@
           showVerifiedBadge: true,
           statusBadgeHtml: `<span class="ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 align-middle">Conciliado${badgeExtra}</span>`,
           customActionsHtml: `
-            <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" data-tx-id="${escapeHtml(tx.id)}">
+            <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" data-tx-id="${escapeHtml(tx.id || appEntry.txId || appEntry.id)}">
               <i data-lucide="pencil" class="w-3 h-3"></i>
               <span>Ver</span>
             </button>
@@ -8284,9 +8292,11 @@
       }
 
       // soloEnApp
-      const tx = row.appTx;
-      const isExpense = (tx.direction || tx.type) === "expense";
-      const amt = tx.effectiveAmount !== undefined ? tx.effectiveAmount : tx.amount;
+      const appEntry = row.appTx;
+      const tx = (appEntry && appEntry.txRef) ? appEntry.txRef : appEntry;
+      const realTxId = (tx && tx.id) || appEntry.txId || appEntry.id || "";
+      const isExpense = (appEntry.direction || tx.type) === "expense";
+      const amt = appEntry.effectiveAmount !== undefined ? appEntry.effectiveAmount : appEntry.amount;
       return renderUnifiedMovementRowHtml(tx, {
         contextAccount: account,
         isAbonoOverride: !isExpense,
@@ -8296,11 +8306,11 @@
         showVerifiedBadge: false,
         statusBadgeHtml: `<span class="ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 align-middle">Solo en App</span>`,
         customActionsHtml: `
-          <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Editar movimiento">
+          <button type="button" class="btn-reconcile-edit-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" data-tx-id="${escapeHtml(realTxId)}" title="Editar movimiento">
             <i data-lucide="pencil" class="w-3 h-3"></i>
             <span>Editar</span>
           </button>
-          <button type="button" class="btn-reconcile-delete-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" data-tx-id="${escapeHtml(tx.id)}" title="Eliminar posible duplicado">
+          <button type="button" class="btn-reconcile-delete-app inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" data-tx-id="${escapeHtml(realTxId)}" title="Eliminar posible duplicado">
             <i data-lucide="trash-2" class="w-3 h-3"></i>
           </button>
         `

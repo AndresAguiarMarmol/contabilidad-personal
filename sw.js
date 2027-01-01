@@ -1,5 +1,5 @@
 // sw.js — Service Worker con estrategia Network-First estricta (inmune a caché HTTP obsoleta en iOS Safari - Spec 075)
-const CACHE_NAME = "contapersonal-v68";
+const CACHE_NAME = "contapersonal-v69";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

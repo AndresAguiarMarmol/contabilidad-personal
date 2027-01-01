@@ -66,6 +66,12 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 
 ## 2. Decisiones vigentes
 
+- **Corrección de Conciliación Bancaria PDF y Soporte Integral BancoEstado (Spec 080):**
+  - **Contrato Unificado en `parsearEstadoCuentaBancario()` (`assets/js/financeCalculations.js`):** Ahora devuelve de forma coherente `movimientosBanco` junto a su alias `movimientos`, `periodMonth` junto a `periodoDetectado` y `bancoDetectado` (reconociendo BancoEstado/CuentaRUT y principales bancos chilenos e internacionales), ignorando fechas de `"Fecha de Emisión/Impresión"` al identificar el mes de la cartola.
+  - **Parser Robusto para Cartolas BancoEstado:** Soporta fechas `DD/Dic`, `DD/MM/YY`, `DD-MM-YY`, `DD-Dic-26`, `N° Operación` antes o después de la fecha, columnas vacías con guion `-`, filas envueltas en 2 líneas, agrupación estricta de columnas derechas sin texto alfabético intermedio (evitando confundir números de operación con montos) y post-pasada por saldo corriente para cartolas ascendentes y descendentes.
+  - **Integración Corregida en `assets/js/app.js`:** `procesarTextoEstadoCuenta()` lee `movimientosBanco || movimientos` y sincroniza `periodMonth || periodoDetectado`; `renderReconciliationView()` invoca `Calculations.conciliarMovimientosBancarios({ account, month, bankMovements, appTransactions, saldoFinalBanco, toleranceDays })` con la firma de objeto correcta y desempaqueta `txRef` para renderizado y edición exacta de filas conciliadas y sobrantes.
+  - Suite TDD Red-Green en `tests/fix-bank-reconciliation-bancoestado-pdf.test.js` (4/4 aprobadas; **393/393 pruebas totales en verde**, incluida integridad sintáctica).
+
 - **Blindaje Anti-Desaparición de Movimientos ante Cuota `localStorage` y Race Condition en Auto-Sync (Spec 079):**
   - **Compactación Segura de Comprobantes PDF (`Calculations.compactarTransaccionesParaStorage` en `assets/js/financeCalculations.js`):** Cuando el peso serializado de transacciones supera el límite de `localStorage` (~5 MB por acumulación de `invoicePdf` en base64), poda progresivamente solo el campo `invoicePdf` de los movimientos más antiguos primero sin eliminar jamás ningún registro de transacción.
   - **Persistencia Resiliente ante `QuotaExceededError` (`Storage.saveTransactions` en `assets/js/storage.js`):** Eliminado el `catch (e) {}` silencioso que dejaba `localStorage` sin el movimiento nuevo mientras se mostraba en memoria; ahora reintenta automáticamente con compactación progresiva de PDFs viejos hasta persistir el 100% de las transacciones y devuelve booleano de éxito.
@@ -529,6 +535,13 @@ Registro de todo lo que debe preservarse entre sesiones de trabajo: arquitectura
 ---
 
 ## 3. Historial de cambios
+
+- **2027-01-01 — Spec 080: Corrección de Conciliación Bancaria PDF y Soporte Completo para Cartolas BancoEstado (SDD):**
+  - Creada especificación formal `specs/080-fix-bank-reconciliation-bancoestado-pdf/spec.md` (formato EARS).
+  - Diseñada e implementada la suite TDD Red-Green en `tests/fix-bank-reconciliation-bancoestado-pdf.test.js` (4 pruebas cubriendo contrato `movimientos`/`movimientosBanco`, `bancoDetectado`, ignorado de Fecha de Emisión, formatos BancoEstado `DD/Dic` / `DD/MM/YY` / guiones `-` / orden descendente / 2 líneas / N° operación e invocación correcta en `app.js`, alcanzando **393/393 pruebas totales en verde**).
+  - Actualizado `assets/js/financeCalculations.js`: Reforzado `parsearEstadoCuentaBancario()` con detección de banco, período real sin interferencia de fecha de emisión, fechas cortas/2-dígitos/barra-mes, columna vacía `-`, adyacencia estricta derecha y post-pasada descendente.
+  - Actualizado `assets/js/app.js`: Corregida lectura de `parsed.movimientosBanco`, sincronización de `periodMonth`, llamada con objeto a `conciliarMovimientosBancarios(...)` y desempaquetado `txRef` en `renderReconciliationView()`.
+  - Actualizados `sw.js` e `index.html` a versión `v69` y publicado en GitHub + Firebase Hosting (`mi-propia-contabilidad.web.app`).
 
 - **2027-01-01 — Spec 079: Blindaje Anti-Desaparición de Movimientos (Cuota `localStorage` con PDFs + Race Condition en Auto-Sync — SDD):**
   - Creada especificación formal `specs/079-fix-transaction-vanishing-sync-quota/spec.md` (formato EARS).
